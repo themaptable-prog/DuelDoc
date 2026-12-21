@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
-  <title>Dual Doc v0.03</title>
+  <title>Dual Doc v2026.12.22.1</title>
+  <meta name="theme-color" content="#121212">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon-192.png">
   <style>
     :root {
       --bg-color: #121212;
@@ -316,27 +319,23 @@
       position: fixed;
       bottom: calc(var(--bottom-bar-height) + 12px);
       right: 16px;
+      display: grid;
+      place-items: center;
       width: 44px;
       height: 44px;
+      color: white;
+      font: 24px/1 system-ui, sans-serif;
       border-radius: 50%;
       background-color: var(--accent-color);
       border: 2px solid rgba(255, 255, 255, 0.25);
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
       z-index: 100;
-      cursor: pointer;
-      touch-action: manipulation;
-      transition: bottom 0.2s ease, transform 0.15s, background-color 0.2s;
-      outline: none;
+      cursor: grab;
+      touch-action: none;
+      transition: background-color .15s;
     }
-
-    body.bottom-hidden .floating-toggle-circle {
-      bottom: 16px;
-    }
-
-    .floating-toggle-circle:active {
-      transform: scale(0.92);
-      background-color: var(--accent-hover);
-    }
+    .floating-toggle-circle:active { cursor: grabbing; background-color: var(--accent-hover); }
+    .floating-toggle-circle:focus-visible { outline: 3px solid var(--text-color); }
 
     .hidden {
       display: none !important;
@@ -374,6 +373,11 @@
     .replace-dialog .button-group {
       justify-content: flex-end;
     }
+    [hidden] { display: none !important; }
+    .btn:disabled { opacity: .45; cursor: default; }
+    #appOptions label { display: flex; align-items: center; gap: .6rem; margin: 1rem 0; }
+    #appOptions .actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+    #btnOptions.update-ready { border-color: var(--active-color); }
   </style>
 </head>
 <body>
@@ -398,6 +402,7 @@
         <div class="separator"></div>
         <button class="btn active" id="btnWrap" title="Toggle Text Wrap">Wrap</button>
         <button class="btn" id="btnTheme" title="Toggle Dark/Light Mode">🌙</button>
+        <button class="btn" id="btnOptions" aria-haspopup="dialog">App</button>
       </div>
     </header>
 
@@ -430,6 +435,8 @@
     <footer class="bottom-bar" id="bottomBar">
       <div class="bar-row">
         <div class="button-group">
+          <button class="btn" id="btnUndo" title="Undo edit" disabled>Undo</button>
+          <button class="btn" id="btnRedo" title="Redo edit" disabled>Redo</button>
           <button class="btn" id="btnOutdent" aria-label="Outdent" title="Outdent">⇤</button>
           <button class="btn" id="btnIndent" aria-label="Indent" title="Indent">⇥</button>
         </div>
@@ -463,8 +470,20 @@
   </div>
 
   <!-- Minimalist Circle Menu Toggle -->
-  <button class="floating-toggle-circle" id="btnToggleMenus" title="Toggle UI Toolbars"></button>
+  <button class="floating-toggle-circle" id="btnToggleMenus" title="Tap to hide toolbars · Drag to move" aria-label="Hide toolbars" aria-pressed="false">⛶</button>
   <div class="caret-measure" id="caretMeasure" aria-hidden="true"></div>
+
+  <dialog class="replace-dialog" id="appOptions" aria-labelledby="optionsTitle">
+    <h2 id="optionsTitle">App settings</h2>
+    <label><input type="checkbox" id="showFloat" checked> Show floating fullscreen button</label>
+    <div class="actions">
+      <button class="btn" id="installApp">Install app</button>
+      <button class="btn" id="checkUpdate">Check for updates</button>
+      <button class="btn active" id="applyUpdate" hidden>Restart to update</button>
+    </div>
+    <p id="appStatus" role="status"></p>
+    <form method="dialog" class="button-group"><button class="btn">Done</button></form>
+  </dialog>
 
   <!-- Hidden Native File Input -->
   <input type="file" id="fileInput" accept=".txt,.md,.js,.html,.css,.json,.csv,text/*" />
@@ -481,6 +500,9 @@
     </form>
   </dialog>
 
+  <script src="./history.js"></script>
+  <script src="./floating.js" defer></script>
+  <script src="./offline.js" defer></script>
   <script>
     (function () {
       // DOM References
@@ -488,7 +510,6 @@
       const topBar = document.getElementById('topBar');
       const bottomBar = document.getElementById('bottomBar');
       const workspace = document.getElementById('workspace');
-      const btnToggleMenus = document.getElementById('btnToggleMenus');
       const activeDocTitle = document.getElementById('activeDocTitle');
       const fileInput = document.getElementById('fileInput');
       const replaceDialog = document.getElementById('replaceDialog');
@@ -549,6 +570,30 @@
       const panes = { 1: pane1, 2: pane2 };
       const paneTitles = { 1: paneTitle1, 2: paneTitle2 };
       const documents = { 1: null, 2: null };
+      const undoButton = document.getElementById('btnUndo');
+      const redoButton = document.getElementById('btnRedo');
+      const histories = {};
+      function updateHistoryButtons() {
+        undoButton.disabled = !histories[activeDocId].canUndo();
+        redoButton.disabled = !histories[activeDocId].canRedo();
+      }
+      for (const id of [1, 2]) {
+        histories[id] = createEditorHistory(editors[id], (restored = false) => {
+          updateDocumentText(id);
+          if (activeDocId === id) updateHistoryButtons();
+          if (restored && activeDocId === id) resetShift();
+        });
+      }
+      undoButton.onclick = () => histories[activeDocId].travel(false);
+      redoButton.onclick = () => histories[activeDocId].travel(true);
+      document.addEventListener('keydown', event => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing ||
+            event.target.closest('input, dialog, [contenteditable]')) return;
+        const key = event.key.toLowerCase();
+        if (key !== 'z' && !(key === 'y' && !event.shiftKey)) return;
+        event.preventDefault();
+        histories[activeDocId].travel(key === 'y' || event.shiftKey);
+      });
       let nextNewNumber = 3;
       let pendingOpenId = null;
       let useStandardFileChooser = typeof window.showOpenFilePicker !== 'function';
@@ -581,6 +626,9 @@
         window.visualViewport.addEventListener('scroll', updateVisualViewport);
       }
       window.addEventListener('resize', updateBarDimensions);
+      const barObserver = new ResizeObserver(updateBarDimensions);
+      barObserver.observe(topBar);
+      barObserver.observe(bottomBar);
 
       /* 2. Application Init & Persistence */
       function readStorage(key) {
@@ -621,6 +669,8 @@
         editor.setSelectionRange(0, 0);
         editor.scrollTop = 0;
         editor.scrollLeft = 0;
+        histories[id].reset();
+        updateHistoryButtons();
       }
 
       function restoreDocument(id, initialText) {
@@ -696,7 +746,6 @@
         updateVisualViewport();
 
         for (const id of [1, 2]) {
-          editors[id].addEventListener('input', () => updateDocumentText(id));
           editors[id].addEventListener('blur', () => updateDocumentText(id));
         }
 
@@ -732,6 +781,7 @@
         paneBadge2.textContent = firstActive ? 'Inactive' : 'Active';
         activeDocTitle.value = documents[id].name;
         updateSaveButton();
+        updateHistoryButtons();
         if (changed) persistView();
       }
 
@@ -761,11 +811,6 @@
         panes[id].addEventListener('pointerdown', () => setActivePane(id));
         editors[id].addEventListener('focus', () => setActivePane(id));
       }
-
-      btnToggleMenus.addEventListener('click', () => {
-        document.body.classList.toggle('top-hidden');
-        document.body.classList.toggle('bottom-hidden');
-      });
 
       btnSplit.addEventListener('click', () => {
         isSplit = !isSplit;
@@ -1058,18 +1103,15 @@
         const replacement = changedLines.join('\n');
         if (replacement === original) return;
 
-        editor.setSelectionRange(start, end);
-        const command = replacement ? 'insertText' : 'delete';
-        if (!document.execCommand(command, false, replacement)) {
-          editor.setRangeText(replacement, start, end);
-        }
+        histories[id].beginCommand();
+        editor.setRangeText(replacement, start, end);
         if (hasSelection) {
           editor.setSelectionRange(start, start + replacement.length, selectionDirection);
         } else {
           const caret = Math.max(start, selectionStart + changedLines[0].length - lines[0].length);
           editor.setSelectionRange(caret, caret);
         }
-        updateDocumentText(id);
+        histories[id].finishCommand();
       }
 
       btnIndent.addEventListener('click', () => changeIndent(false));
@@ -1253,6 +1295,19 @@
       navDown.addEventListener('click', () => moveCursor('down'));
       navHome.addEventListener('click', () => moveCursor('home'));
       navEnd.addEventListener('click', () => moveCursor('end'));
+
+      window.addEventListener('beforeapprestart', event => {
+        if (fileBusy) return event.preventDefault();
+        for (const id of [1, 2]) {
+          updateDocumentText(id);
+          persistDocument(id);
+          const draft = readRecord(draftKey(id));
+          if (isDirty(documents[id]) &&
+              (draft?.text !== documents[id].text || draft?.name !== documents[id].name)) {
+            event.preventDefault();
+          }
+        }
+      });
 
       window.addEventListener('DOMContentLoaded', initApp);
     })();
