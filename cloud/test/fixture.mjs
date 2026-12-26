@@ -18,11 +18,13 @@ export function fixture() {
       catch(e){sqlite.exec('ROLLBACK');throw e;}
     }
   };
-  const env={DB:db,IDENTITY_SECRET:'local-functional-test-only',RESEND_API_KEY:'local',MAIL_FROM:'test@example.test',EDITOR_ORIGIN:'https://editor.example.test'};
+  const env={DB:db,IDENTITY_SECRET:'local-functional-test-only',GMAIL_SENDER_OAUTH:JSON.stringify({sender:'themaptable@gmail.com',client_id:'local',client_secret:'fixture',refresh_token:'test-refresh'}),EDITOR_ORIGIN:'https://editor.example.test'};
   const mailbox=[];
   const mailer=async(_url,options)=>{
-    const message=JSON.parse(options.body);
-    mailbox.push({to:message.to[0],link:message.text.trim().split('\n').at(-1)});
+    if(_url==='https://oauth2.googleapis.com/token') return Response.json({access_token:'test-access'});
+    if(_url!=='https://gmail.googleapis.com/gmail/v1/users/me/messages/send' || options.headers.Authorization!=='Bearer test-access') throw new Error('Unexpected mail destination');
+    const raw=Buffer.from(JSON.parse(options.body).raw,'base64url').toString();
+    mailbox.push({to:/^To: <([^>]+)>/m.exec(raw)[1],link:raw.trim().split('\r\n').at(-1),raw});
     return new Response('{}',{status:200});
   };
   return {sqlite,env,mailbox,mailer};

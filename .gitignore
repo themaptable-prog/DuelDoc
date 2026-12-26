@@ -1,0 +1,6 @@
+.wrangler/
+node_modules/
+.dev.vars*
+.env*
+DuelDoc-Gmail-Desktop.json
+client_secret*.json

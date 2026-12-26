@@ -1,3 +1,4 @@
+import {sendApproval} from './gmail.mjs';
 const cookieName = '__Host-dueldoc';
 const encoder = new TextEncoder();
 const emailPattern = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/;
@@ -46,8 +47,8 @@ function stmt(db, sql, ...args) { return db.prepare(sql).bind(...args); }
 async function start(req, env, now, origin, mailer) {
   const {email: input} = await readJSON(req, 1024);
   const email = typeof input === 'string' ? input.trim().toLowerCase() : '';
-  if (email.length > 254 || !emailPattern.test(email)) fail(400,'Enter a valid email address.');
-  if (!env.IDENTITY_SECRET || !env.RESEND_API_KEY || !env.MAIL_FROM) fail(503,'The account service needs email setup.');
+  if (email.length > 254 || /[\x00-\x1f\x7f]/.test(email) || !emailPattern.test(email)) fail(400,'Enter a valid email address.');
+  if (!env.IDENTITY_SECRET || !env.GMAIL_SENDER_OAUTH) fail(503,'The account service needs email setup.');
   const key = await crypto.subtle.importKey('raw', encoder.encode(env.IDENTITY_SECRET), {name:'HMAC',hash:'SHA-256'},false,['sign']);
   const tag = async value => base64(await crypto.subtle.sign('HMAC', key, encoder.encode(value)));
   const account = await tag('email:' + email);
@@ -65,11 +66,7 @@ async function start(req, env, now, origin, mailer) {
   await stmt(env.DB,'INSERT INTO requests VALUES (?,?,?,?,?)',deviceHash,await digest(approval),account,code,now+600).run();
   const link = origin + '/approve.html#' + approval;
   try {
-    const delivery = await mailer('https://api.resend.com/emails',{method:'POST',
-      headers:{'Authorization':'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify({from:env.MAIL_FROM,to:[email],subject:'Approve your DuelDoc sign-in',
-        text:'Open this link on any device to approve the browser where you requested sign-in. Compare its six-digit code before approving. This link expires in 10 minutes. If you did not request this, ignore this email.\n\n'+link})});
-    if (!delivery.ok) throw new Error();
+    await sendApproval(env.GMAIL_SENDER_OAUTH,email,link,mailer);
   } catch {
     await stmt(env.DB,'DELETE FROM requests WHERE device_hash=?',deviceHash).run();
     fail(503,'The sign-in email could not be sent. Try again later.');
