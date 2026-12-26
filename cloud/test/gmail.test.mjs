@@ -59,3 +59,15 @@ test('Gmail accepts the SMTP-format message carrying the cross-device approval U
   await assert.rejects(sendApproval(secret,'recipient@example.test',link,async url=>
     url===TOKEN_URL?Response.json({access_token:'fixture'}):new Response(null,{status:429})),/could not send/);
 });
+
+test('delivery reference distinguishes expired authorization and a disabled API, without provider details',async()=>{
+  const secret=JSON.stringify({...client,sender:SENDER,refresh_token:'test-refresh'});
+  const send=request=>sendApproval(secret,'recipient@example.test','https://example.test/approve',request);
+  await assert.rejects(send(async()=>Response.json({error:'invalid_grant',error_description:'private upstream data'},{status:400})),
+    {message:'Gmail could not send the message. Reference: TOKEN-400-GRANT-REJECTED'});
+  await assert.rejects(send(async url=>url===TOKEN_URL?Response.json({access_token:'fixture'}):
+    Response.json({error:{details:[{reason:'SERVICE_DISABLED'}],message:'private upstream data'}},{status:403})),
+    {message:'Gmail could not send the message. Reference: SEND-403-API-DISABLED'});
+  await assert.rejects(send(async()=>{throw Error('private upstream data');}),
+    {message:'Gmail could not send the message. Reference: TOKEN-CONNECTION'});
+});

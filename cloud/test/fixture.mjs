@@ -5,6 +5,7 @@ export function fixture() {
   const sqlite=new DatabaseSync(':memory:');
   sqlite.exec('PRAGMA foreign_keys=ON;');
   sqlite.exec(readFileSync(new URL('../migrations/0001_notebooks.sql',import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('../migrations/0002_device_transfers.sql',import.meta.url),'utf8'));
   const db={
     prepare(sql) {
       return {bind(...args){

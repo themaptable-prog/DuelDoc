@@ -1,4 +1,4 @@
-import {sendApproval} from './gmail.mjs';
+import {sendApproval,MailFailure} from './gmail.mjs';
 const cookieName = '__Host-dueldoc';
 const encoder = new TextEncoder();
 const emailPattern = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/;
@@ -44,8 +44,50 @@ function envelope(value, maxChars) {
     /^[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22,}$/.test(value);
 }
 function stmt(db, sql, ...args) { return db.prepare(sql).bind(...args); }
+function validateReceiver(input) {
+  if (!input || typeof input.pub !== 'string' || !/^[A-Za-z0-9_-]{563}$/.test(input.pub) ||
+      typeof input.id !== 'string' || !uuid.test(input.id)) fail(400,'Invalid device request.');
+}
+function transferStatement(db, device, account, pair, now) {
+  return stmt(db,`INSERT INTO device_transfers(device_hash,account,id,pub,expires) VALUES (?,?,?,?,?)
+    ON CONFLICT(device_hash) DO UPDATE SET account=excluded.account,id=excluded.id,pub=excluded.pub,box=NULL,expires=excluded.expires`,
+    device,account,pair.id,pair.pub,now+600);
+}
+async function transferApi(path, method, req, db, device, account, now) {
+  if (path==='self' && method==='GET') {
+    const row=await stmt(db,'SELECT id,box,expires FROM device_transfers WHERE device_hash=? AND account=? AND expires>?',device,account,now).first();
+    return json(row || {});
+  }
+  if (path==='list' && method==='GET') {
+    const rows=await stmt(db,`SELECT t.id,t.pub,t.expires FROM device_transfers t JOIN sessions s ON s.device_hash=t.device_hash AND s.account=t.account
+      WHERE t.account=? AND t.device_hash<>? AND t.expires>? AND s.expires>? AND t.box IS NULL ORDER BY t.expires DESC LIMIT 8`,account,device,now,now).all();
+    return json(rows.results);
+  }
+  if(method!=='POST') fail(405,'Unsupported method.');
+  const input=await readJSON(req,2200);
+  if(path==='request') {
+    validateReceiver(input);
+    await transferStatement(db,device,account,input,now).run();
+    return json({id:input.id,expires:now+600});
+  }
+  if(!uuid.test(input.id || '')) fail(400,'Invalid device request.');
+  if(path==='cancel') {
+    await stmt(db,'DELETE FROM device_transfers WHERE device_hash=? AND account=? AND id=?',device,account,input.id).run();
+    return json({});
+  }
+  if(path==='deliver') {
+    if(typeof input.box!=='string' || !/^[A-Za-z0-9_-]{512}$/.test(input.box)) fail(400,'Invalid device envelope.');
+    const result=await stmt(db,`UPDATE device_transfers SET box=? WHERE account=? AND device_hash<>? AND id=? AND pub=? AND expires>? AND (box IS NULL OR box=?)
+      AND EXISTS(SELECT 1 FROM sessions s WHERE s.device_hash=device_transfers.device_hash AND s.account=device_transfers.account AND s.expires>?)`,
+      input.box,account,device,input.id,input.pub,now,input.box,now).run();
+    if(!result.meta.changes) fail(409,'This request expired, changed, or was already approved. Refresh the device list.');
+    return json({});
+  }
+  fail(404,'Page not found.');
+}
 async function start(req, env, now, origin, mailer) {
-  const {email: input} = await readJSON(req, 1024);
+  const {email: input, receiver} = await readJSON(req, 2200);
+  if(receiver) validateReceiver(receiver);
   const email = typeof input === 'string' ? input.trim().toLowerCase() : '';
   if (email.length > 254 || /[\x00-\x1f\x7f]/.test(email) || !emailPattern.test(email)) fail(400,'Enter a valid email address.');
   if (!env.IDENTITY_SECRET || !env.GMAIL_SENDER_OAUTH) fail(503,'The account service needs email setup.');
@@ -63,29 +105,36 @@ async function start(req, env, now, origin, mailer) {
   const device = random(), approval = random();
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6,'0');
   const deviceHash = await digest(device);
-  await stmt(env.DB,'INSERT INTO requests VALUES (?,?,?,?,?)',deviceHash,await digest(approval),account,code,now+600).run();
+  const inserts=[stmt(env.DB,'INSERT INTO requests VALUES (?,?,?,?,?)',deviceHash,await digest(approval),account,code,now+600)];
+  if(receiver) inserts.push(transferStatement(env.DB,deviceHash,account,receiver,now));
+  await env.DB.batch(inserts);
   const link = origin + '/approve.html#' + approval;
   try {
     await sendApproval(env.GMAIL_SENDER_OAUTH,email,link,mailer);
-  } catch {
-    await stmt(env.DB,'DELETE FROM requests WHERE device_hash=?',deviceHash).run();
-    fail(503,'The sign-in email could not be sent. Try again later.');
+  } catch (error) {
+    await env.DB.batch(['requests','device_transfers'].map(t=>stmt(env.DB,'DELETE FROM '+t+' WHERE device_hash=?',deviceHash)));
+    fail(503, error instanceof MailFailure ? error.message : 'Gmail could not send the message. Reference: MAIL-INTERNAL');
   }
   return json({state:'pending',code,expires:now+600},202,{'Set-Cookie':cookie(device,sessionLife)});
 }
 async function api(req, env, url, mailer) {
   const path = url.pathname, method = req.method, db = env.DB;
   const now = Math.floor(Date.now()/1000);
+  if(method==='GET' && path==='/api/version') return json({release:'2026.12.27.4'});
   if (method !== 'GET' && req.headers.get('Origin') !== url.origin) fail(403,'Open the notebook to continue.');
   if (method === 'POST' && path === '/api/start') return start(req,env,now,url.origin,mailer);
+  const token = (req.headers.get('Cookie') || '').split(/;\s*/).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
+  const device = opaque.test(token || '') ? await digest(token) : null;
   if (method === 'POST' && (path === '/api/approval' || path === '/api/approve')) {
     const {token} = await readJSON(req,1024);
     if (!opaque.test(token || '')) fail(400,'Invalid link.');
     const hash = await digest(token);
     if (path === '/api/approval') {
-      const row = await stmt(db,'SELECT code FROM requests WHERE approval_hash=? AND expires>?',hash,now).first();
+      const row = await stmt(db,'SELECT code,device_hash,account FROM requests WHERE approval_hash=? AND expires>?',hash,now).first();
       if (!row) fail(410,'This sign-in link has expired or was already used.');
-      return json(row);
+      const trusted=device && await stmt(db,'SELECT 1 AS ok FROM sessions WHERE device_hash=? AND account=? AND expires>?',device,row.account,now).first();
+      const pair=trusted && await stmt(db,'SELECT id,pub FROM device_transfers WHERE device_hash=? AND account=? AND expires>?',row.device_hash,row.account,now).first();
+      return json({code:row.code,...(pair?{pair,account:row.account}:{})});
     }
     const [result] = await db.batch([
       stmt(db,'INSERT INTO sessions SELECT device_hash,account,? FROM requests WHERE approval_hash=? AND expires>?',now+sessionLife,hash,now),
@@ -93,10 +142,8 @@ async function api(req, env, url, mailer) {
     if (!result.meta.changes) fail(410,'This sign-in link has expired or was already used.');
     return json({approved:true});
   }
-  const token = (req.headers.get('Cookie') || '').split(/;\s*/).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
-  const device = opaque.test(token || '') ? await digest(token) : null;
   if (method === 'POST' && path === '/api/logout') {
-    if (device) await db.batch(['sessions','requests'].map(table=>stmt(db,'DELETE FROM '+table+' WHERE device_hash=?',device)));
+    if (device) await db.batch(['sessions','requests','device_transfers'].map(table=>stmt(db,'DELETE FROM '+table+' WHERE device_hash=?',device)));
     return json({},200,{'Set-Cookie':cookie('',0)});
   }
   const session = device && await stmt(db,'SELECT account FROM sessions WHERE device_hash=? AND expires>?',device,now).first();
@@ -111,6 +158,7 @@ async function api(req, env, url, mailer) {
   if (!session) fail(401,'Sign in again to access your notebook.');
   const account = session.account;
   if (req.headers.get('X-Notebook-Account') !== account) fail(401,'This browser changed accounts. Reopen the notebook.');
+  if (path.startsWith('/api/pair/')) return transferApi(path.slice(10),method,req,db,device,account,now);
   if (path === '/api/vault' && method === 'POST') {
     const {proof} = await readJSON(req,500);
     if (!envelope(proof,300)) fail(400,'Invalid notebook.');
@@ -176,6 +224,6 @@ export default {
   fetch: (req,env) => handle(req,env),
   async scheduled(_,env) {
     const now = Math.floor(Date.now()/1000);
-    await env.DB.batch(['sessions','requests','limits'].map(t=>stmt(env.DB,'DELETE FROM '+t+' WHERE expires<=?',now)));
+    await env.DB.batch(['sessions','requests','limits','device_transfers'].map(t=>stmt(env.DB,'DELETE FROM '+t+' WHERE expires<=?',now)));
   }
 };

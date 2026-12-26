@@ -19,3 +19,9 @@ form,.card {max-width:39rem} .actions {margin:.8rem 0} small,#status {color:var(
 #list [aria-current=true] {border-color:var(--accent);font-weight:650} .key {font-family:ui-monospace,monospace}
 [hidden]{display:none!important} :focus-visible {outline:3px solid var(--accent);outline-offset:2px}
 @media(max-width:600px){#workspace{grid-template-columns:1fr;gap:.25rem}#list {max-height:10rem} main {padding:1rem} textarea{min-height:11rem}}
+
+.device-code {font:600 clamp(.87rem,3.6vw,1.15rem) ui-monospace,monospace;letter-spacing:.05em;overflow-wrap:anywhere}
+dialog {background:var(--panel);color:var(--ink);max-width:min(30rem,92vw);border:1px solid var(--line);border-radius:.5rem;padding:1rem}
+dialog::backdrop {background:#0009}
+#deviceList button {display:block;margin:.6rem 0}
+#pairPanel {border-bottom:1px solid var(--line);padding-bottom:.7rem}

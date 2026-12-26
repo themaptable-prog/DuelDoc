@@ -1,6 +1,8 @@
 import {api} from './common.js';
 import {generateCode,importCode,seal,open,deviceKey} from './keys.js';
 
+import {receiver,fingerprint,receive,envelopeFor,rememberCode,recalledCode} from './transfer.js';
+let incoming=null, pairTimer, sharedCode=null;
 const el=id=>document.getElementById(id);
 const views=['login','pending','unlock','workspace'];
 let account=null, proof=null, key=null, note=null, dirty=false, busy=false, timer, view='';
@@ -28,6 +30,8 @@ function show(next) {
   clearTimeout(timer);
   view=next;
   for (const id of views) el(id).hidden=id!==next;
+  el('devices').hidden=next!=='workspace';
+  if(next!=='unlock') clearTimeout(pairTimer);
   el('lock').hidden=next!=='workspace';
   el('logout').hidden=!['unlock','workspace'].includes(next);
   el('retry').hidden=true;
@@ -39,9 +43,11 @@ function clearEditor() {
   for(const item of el('list').children) item.removeAttribute('aria-current');
 }
 function clearSecrets() {
-  key=null; clearEditor(); el('list').replaceChildren();
+  key=null;sharedCode=null;incoming=null;clearTimeout(pairTimer);
+  el('legacyRecovery').value='';el('deviceList').replaceChildren();if(el('approvals').open) el('approvals').close();
+  clearEditor(); el('list').replaceChildren();
   el('generated').value=el('keyInput').value='';
-  el('backedUp').checked=el('remember').checked=false;
+  el('backedUp').checked=el('rememberPending').checked=el('remember').checked=false;
 }
 function canLeave() {return !dirty || confirm('Discard unsaved edits to this note?');}
 async function run(fn) {
@@ -60,8 +66,9 @@ function action(id,event,fn) {
 function showUnlock() {
   show('unlock');
   const fresh=!proof;
+  el('pairPanel').hidden=fresh;el('waiting').hidden=true;el('startPair').hidden=false;
   el('keyTitle').textContent=fresh?'Create your encrypted notebook':'Unlock notebook';
-  el('keyHint').textContent=fresh?'Save this key in your password manager. You need it on new devices. Losing every copy means losing access to your notes.':'Enter the notebook key you saved when you created this account’s notebook.';
+  el('keyHint').textContent=fresh?'Save this key in your password manager. Keep it for recovery if you lose your trusted devices. Losing every copy means losing access to your notes.':'You can also unlock with your saved recovery key.';
   el('newKey').hidden=!fresh;el('existingKey').hidden=fresh;
   el('generated').value=fresh?generateCode():'';
   el('keyInput').required=!fresh; el('backedUp').required=fresh;
@@ -73,12 +80,16 @@ async function validKey(candidate) {
   catch {return false;}
 }
 async function enter(candidate) {
-  key=candidate;show('workspace');clearEditor();
+  if(incoming) vaultApi('pair/cancel','POST',{id:incoming.request.id}).catch(()=>{});
+  incoming=null;key=candidate;show('workspace');clearEditor();
   await listNotes();
   tell('Notebook unlocked.');requestDraft();
 }
+el('rememberPending').onchange=()=>{el('remember').checked=el('rememberPending').checked;};
 function pending(state) {
   show('pending');el('code').textContent=state.code;
+  el('pendingPrint').hidden=!incoming;
+  if(incoming) el('pendingPrint').textContent='Device code · '+incoming.print;
   tell('');
   timer=setTimeout(checkSession,document.hidden?18000:6000);
 }
@@ -96,7 +107,14 @@ async function checkSession() {
       showUnlock();
       if(proof && !skipRemembered) {
         const saved=await deviceKey(account,'get').catch(()=>null);
-        if(saved && await validKey(saved)) await enter(saved);
+        if(saved?.local) {
+          const code=await recalledCode(account,saved);
+          const candidate=await importCode(code);
+          if(await validKey(candidate)){sharedCode=code;await enter(candidate);}
+        } else if(saved && await validKey(saved)) await enter(saved);
+      }
+      if(view==='unlock' && proof && incoming) {
+        showWait();schedulePoll(0);
       }
     } catch(e) {
       tell(e.message);el('retry').hidden=false;
@@ -104,16 +122,21 @@ async function checkSession() {
     }
   });
 }
-action('emailForm','submit',async()=>pending(await api('start','POST',{email:el('email').value.trim()})));
+action('emailForm','submit',async()=>{
+  incoming=await receiver();
+  incoming.print=await fingerprint(incoming.request);
+  pending(await api('start','POST',{email:el('email').value.trim(),receiver:incoming.request}));
+});
 action('cancel','click',async()=>{
-  await api('logout','POST',{});show('login');tell('Sign-in request cancelled.');
+  await api('logout','POST',{});incoming=null;show('login');tell('Sign-in request cancelled.');
 });
 action('copyKey','click',async()=>{
   try {await navigator.clipboard.writeText(el('generated').value);tell('Notebook key copied.');}
   catch {el('generated').select();tell('Select and copy the notebook key.');}
 });
 action('keyForm','submit',async()=>{
-  const candidate=await importCode(proof?el('keyInput').value:el('generated').value);
+  const code=proof?el('keyInput').value:el('generated').value;
+  const candidate=await importCode(code);
   if(proof) {
     if(!await validKey(candidate)) throw new Error('This key does not unlock this notebook.');
   } else {
@@ -125,12 +148,96 @@ action('keyForm','submit',async()=>{
     }
     proof=sealed;
   }
+  await unlockWithCode(candidate,code);
+});
+async function unlockWithCode(candidate,code) {
   const remember=el('remember').checked;
+  sharedCode=code;
   el('generated').value=el('keyInput').value='';
   let deviceSaved=true;
-  if(remember) {try{await deviceKey(account,'put',candidate);}catch{deviceSaved=false;}}
+  if(remember) {try{await deviceKey(account,'put',await rememberCode(account,code));}catch{deviceSaved=false;}}
   await enter(candidate);
   if(!deviceSaved) tell('Unlocked for this tab. This browser could not remember the key.');
+}
+function showWait() {
+  el('startPair').hidden=true;el('waiting').hidden=false;
+  el('pairPrint').textContent=incoming.print;
+  el('pairStatus').textContent='Waiting for approval… Keep this page open.';
+}
+function endWait(message) {
+  incoming=null;clearTimeout(pairTimer);el('waiting').hidden=true;el('startPair').hidden=false;tell(message);
+}
+function schedulePoll(ms=4500) {
+  clearTimeout(pairTimer);pairTimer=setTimeout(pollPair,ms);
+}
+async function pollPair() {
+  if(view!=='unlock' || !incoming) return;
+  if(busy){schedulePoll();return;}
+  const pendingDevice=incoming;
+  const active=()=>view==='unlock' && incoming===pendingDevice;
+  try {
+    const row=await vaultApi('pair/self');
+    if(!active()) return;
+    if(busy){schedulePoll();return;}
+    if(row.id!==pendingDevice.request.id) return endWait('This device request expired or was replaced. Request another approval.');
+    if(!row.box){schedulePoll();return;}
+    await run(async()=>{
+      try {
+        const code=await receive(pendingDevice,account,row.box);
+        const candidate=await importCode(code);
+        if(!await validKey(candidate)) return endWait('Could not verify the notebook key. Request approval again.');
+        await unlockWithCode(candidate,code);
+      } catch(e){
+        if(view==='workspace') throw e;
+        endWait('Could not open the device envelope. Request another approval.');
+      }
+    });
+  } catch(e){
+    if(!active()) return;
+    if(e.status===401) return endWait('Your session expired. Reload and sign in again.');
+    el('pairStatus').textContent='Waiting for a connection. Retrying…';schedulePoll(8000);
+  }
+}
+action('startPair','click',async()=>{
+  incoming=await receiver();incoming.print=await fingerprint(incoming.request);
+  await vaultApi('pair/request','POST',incoming.request);showWait();schedulePoll();
+});
+action('cancelPair','click',async()=>{
+  if(incoming) await vaultApi('pair/cancel','POST',{id:incoming.request.id});
+  endWait('Device approval cancelled.');
+});
+async function listDevices() {
+  const list=el('deviceList');list.replaceChildren();
+  el('enableShare').hidden=!!sharedCode;
+  if(!sharedCode){el('deviceStatus').textContent='';return;}
+  const rows=await vaultApi('pair/list');
+  el('deviceStatus').textContent=rows.length?'Select the matching code.':'No devices waiting. Start a request on your other device, then refresh.';
+  for(const pair of rows) {
+    const print=await fingerprint(pair);
+    const button=document.createElement('button');button.className='device-code';button.textContent=print;
+    button.onclick=()=>run(async()=>{
+      if(!confirm('Share this notebook with the device displaying '+print+'?')) return;
+      try {
+        const box=await envelopeFor(pair,account,sharedCode);
+        await vaultApi('pair/deliver','POST',{id:pair.id,pub:pair.pub,box});
+        button.remove();el('deviceStatus').textContent='Approved. Your other device can now open the notebook.';
+      } catch(e){el('deviceStatus').textContent=e.message;}
+    });
+    list.append(button);
+  }
+}
+action('devices','click',async()=>{el('approvals').showModal();try{await listDevices();}catch(e){el('deviceStatus').textContent=e.message;}});
+action('reloadPairs','click',async()=>{try{await listDevices();}catch(e){el('deviceStatus').textContent=e.message;}});
+action('closePairs','click',async()=>el('approvals').close());
+el('approvals').addEventListener('close',()=>{el('legacyRecovery').value='';el('deviceList').replaceChildren();});
+action('enableShare','submit',async()=>{
+  try {
+    const code=el('legacyRecovery').value;
+    const candidate=await importCode(code);
+    if(!await validKey(candidate)) throw Error('This recovery key does not match your notebook.');
+    if(el('rememberUpgrade').checked) await deviceKey(account,'put',await rememberCode(account,code));
+    sharedCode=code;el('legacyRecovery').value='';await listDevices();
+  }catch(e){el('deviceStatus').textContent=e.message;}
 });
 async function forget() {
   skipRemembered=true;
