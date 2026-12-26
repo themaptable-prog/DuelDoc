@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
-  <title>Dual Doc v2026.12.27.4</title>
+  <title>Dual Doc v2026.12.27.5</title>
   <meta name="theme-color" content="#121212">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png">
@@ -378,6 +378,13 @@
     #appOptions label { display: flex; align-items: center; gap: .6rem; margin: 1rem 0; }
     #appOptions .actions { display: flex; flex-wrap: wrap; gap: .4rem; }
     #btnOptions.update-ready { border-color: var(--active-color); }
+  #notebookDialog {width:min(40rem,94vw);max-height:87dvh;overflow:auto}
+    .library-head,.library-row,.library-actions {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+    .library-head {justify-content:space-between}.library-head h2 {margin:0}
+    .library-row {border-top:1px solid #8885;padding:.4rem 0}
+    .library-row span {flex:1 1 11rem;overflow-wrap:anywhere}.library-row small {display:block;opacity:.8}
+    #accountFrame {width:100%;height:22rem;border:0;margin-top:.5rem}
+    #notebookDialog [hidden]{display:none!important} #notebookMessage {min-height:1.3em}
   </style>
 </head>
 <body>
@@ -393,7 +400,7 @@
 
       <div class="button-group">
         <button class="btn" id="btnNew" title="New Document">New</button>
-        <button class="btn" id="btnOpen" title="Open File">Open</button>
+        <button class="btn" id="btnOpen" title="Open a device note or file">Open</button>
         <button class="btn" id="btnSave" title="Save File">Save</button>
         <div class="separator"></div>
         <button class="btn" id="btnSplit" title="Toggle Dual Document Split View">Split</button>
@@ -475,13 +482,13 @@
   <div class="caret-measure" id="caretMeasure" aria-hidden="true"></div>
 
   <dialog class="replace-dialog" id="notebookDialog" aria-labelledby="notebookTitle">
-    <h2 id="notebookTitle">Encrypted notebook</h2>
+    <header class="library-head"><h2 id="notebookTitle">Notebook</h2><form method="dialog"><button class="btn">Done</button></form></header>
     <p id="notebookMessage" role="status"></p>
-    <div class="button-group">
-      <a class="btn" id="openNotebook" target="_blank" rel="noopener" hidden>Open notebook</a>
-      <button class="btn" id="copyToNotebook" hidden>Copy active document</button>
-      <form method="dialog"><button class="btn">Done</button></form>
-    </div>
+    <div class="library-actions"><button class="btn" id="keepActive">Keep active document on device</button><button class="btn" id="browseFile">Open a file…</button><button class="btn" id="exportFile" hidden>Export active note as a file</button></div>
+    <h3>On this device</h3><p>Kept notes are available offline in this browser, including after sign-out.</p><div id="localNotes"></div>
+    <h3>Cloud notebook</h3><div class="library-actions"><button class="btn" id="accountConnect">Connect notebook</button><button class="btn" id="syncNow" hidden>Sync now</button></div>
+    <div id="cloudNotes"></div>
+    <iframe id="accountFrame" title="Notebook account and device approval" hidden></iframe>
   </dialog>
   <dialog class="replace-dialog" id="appOptions" aria-labelledby="optionsTitle">
     <h2 id="optionsTitle">App settings</h2>
@@ -510,6 +517,7 @@
     </form>
   </dialog>
 
+  <script src="./device-notes.js"></script>
   <script src="./history.js"></script>
   <script src="./floating.js" defer></script>
   <script src="./notebook-launch.js" defer></script>
@@ -708,6 +716,11 @@
 
       function persistDocument(id) {
         const doc = documents[id];
+        if (doc.library) {
+          writeStorage(draftKey(id), JSON.stringify({library:doc.library}));
+          queueDeviceEdit(id,doc);
+          return;
+        }
         const { name, text, copyOnly, lineEnding } = doc;
         writeStorage(draftKey(id), JSON.stringify({ name, text, dirty: isDirty(doc), copyOnly, lineEnding }));
       }
@@ -744,13 +757,25 @@
         return editors[activeDocId];
       }
 
-      function initApp() {
+      async function initApp() {
         const versionLabel = document.getElementById('appVersion');
         versionLabel.textContent = document.title.split(' ').pop();
         versionLabel.title = document.title;
         nextNewNumber = Math.max(3, Number(readStorage(STORAGE_NEXT_NAME)) || 3);
         restoreDocument(1, 'Welcome to Document 1.\n\nUse the top bar to open, save, and switch views. Use the bottom toolbar to indent, zoom, and move the cursor.');
         restoreDocument(2, 'Welcome to Document 2.\n\nThis is your secondary document buffer for side-by-side editing.');
+        const remembered=[1,2].map(id=>readRecord(draftKey(id))?.library);
+        if (remembered.some(Boolean)) {
+          app.inert=true;
+          try {
+            for (const [offset,ref] of remembered.entries()) {
+              if (!ref) continue;
+              const row=await deviceNotes.get(ref);
+              if(row) loadLibrary(offset+1,row);
+            }
+          } catch(error){alert('Could not restore device notes: '+error.message);}
+          finally {app.inert=false;}
+        }
         restoreView();
         renderView();
         setActivePane(activeDocId);
@@ -877,6 +902,9 @@
       }
 
       function updateSaveButton() {
+        if(documents[activeDocId].library) {
+          btnSave.textContent='Save';btnSave.title='Save to device and sync if connected';return;
+        }
         const copyOnly = documents[activeDocId].copyOnly;
         btnSave.textContent = copyOnly ? 'Save Copy' : 'Save';
         btnSave.title = copyOnly ? 'Download a new plain-text copy' : 'Save File';
@@ -908,6 +936,7 @@
       async function canReplaceDocument(id, action) {
         updateDocumentText(id);
         const doc = documents[id];
+        if(doc.library){await doc.writing;return !doc.writeError;}
         if (!isDirty(doc)) {
           return action !== 'New' || !doc.text ||
             await askBeforeReplacing('New document', `Replace “${doc.name}” with an empty document?`, 'Replace') === 'discard';
@@ -926,8 +955,8 @@
           `Once you’ve saved the download for “${doc.name}”, you can replace this draft.`, 'Replace') === 'discard';
       }
 
-      function useDocument(id, name, text, lineEnding = '\n', handle = null, copyOnly = false) {
-        documents[id] = { name, text, savedName: name, savedText: text, copyOnly, lineEnding, handle };
+      function useDocument(id, name, text, lineEnding = '\n', handle = null, copyOnly = false, library = null) {
+        documents[id] = { name, text, savedName: name, savedText: text, copyOnly, lineEnding, handle, library, storedName:name,storedText:text };
         replaceEditorText(id, text);
         setDocumentName(id, name);
         persistDocument(id);
@@ -986,7 +1015,8 @@
         useDocument(id, file.name, normalizeLineBreaks(source), lineEnding, isPlainText ? handle : null, !isPlainText);
       }
 
-      btnOpen.addEventListener('click', async () => {
+      document.getElementById('browseFile').addEventListener('click', async () => {
+        document.getElementById('notebookDialog').close();
         if (fileBusy) return;
         const id = activeDocId;
         setFileBusy(true);
@@ -1042,6 +1072,12 @@
       async function saveDocument(id) {
         updateDocumentText(id);
         const doc = documents[id];
+        if(doc.library){
+          await doc.writing;
+          if(doc.writeError){alert(doc.writeError);return 'cancelled';}
+          window.dispatchEvent(new CustomEvent('notebook-save',{detail:doc.library}));
+          return 'saved';
+        }
         const { name, text, lineEnding } = doc;
         const fileText = text.replace(/\n/g, lineEnding);
         if (doc.copyOnly) {
@@ -1307,10 +1343,69 @@
       navHome.addEventListener('click', () => moveCursor('home'));
       navEnd.addEventListener('click', () => moveCursor('end'));
 
+      function loadLibrary(id,row){
+        useDocument(id,row.title,row.body,'\n',null,false,row.id);
+      }
+      function queueDeviceEdit(id,doc){
+        const title=doc.name, body=doc.text;
+        if(title===doc.storedName && body===doc.storedText && !doc.writing && !doc.writeError) return;
+        doc.pendingWrites=(doc.pendingWrites||0)+1;
+        doc.writing=(doc.writing||Promise.resolve()).then(async()=>{
+          if(title===doc.storedName && body===doc.storedText) return;
+          await deviceNotes.change(doc.library,row=>{
+            if(!row || row.title!==doc.storedName || row.body!==doc.storedText)
+              throw Error('This device copy changed in another tab. Use Notebook → Keep active document on device to save a separate copy.');
+            return {...row,title,body,dirty:true};
+          });
+          doc.storedName=title;doc.storedText=body;doc.savedName=title;doc.savedText=body;
+          doc.writeError=null;
+          window.dispatchEvent(new Event('notebook-edited'));
+        }).catch(error=>{
+          if(!doc.writeError) alert(error.message);
+          doc.writeError=error.message;
+        }).finally(()=>{if(--doc.pendingWrites===0) doc.writing=null;});
+      }
+      window.editorLibrary={
+        snapshot(){const id=activeDocId, doc=documents[id];return {id,doc,title:doc.name,body:editors[id].value};},
+        async open(row){
+          if(fileBusy) return false;
+          const other=[1,2].find(id=>documents[id]?.library===row.id);
+          if(other){if(!isSplit) firstDocId=other;renderView();setActivePane(other);editors[other].focus();return true;}
+          const id=activeDocId;
+          setFileBusy(true);
+          try{if(!await canReplaceDocument(id,'Open')) return false;loadLibrary(id,row);return true;}
+          finally{setFileBusy(false);}
+        },
+        attach(snapshot,row){
+          if(documents[snapshot.id]!==snapshot.doc || snapshot.doc.text!==snapshot.body || snapshot.doc.name!==snapshot.title) return;
+          loadLibrary(snapshot.id,row);
+        },
+        refresh(row){
+          for(const id of [1,2]){
+            const doc=documents[id];
+            if(doc?.library===row.id && !doc.writing && !doc.writeError &&
+              (doc.text!==row.body || doc.name!==row.title)) loadLibrary(id,row);
+          }
+        },
+        exportFile(){
+          const doc=documents[activeDocId];downloadDocument(editors[activeDocId].value.replace(/\n/g,doc.lineEnding),doc.name);
+        },
+        async flush(){await Promise.all([1,2].map(id=>documents[id]?.writing));},
+        remove(ref){
+          for(const id of [1,2]) if(documents[id]?.library===ref) useDocument(id,'new '+(nextNewNumber++)+'.txt','');
+        }
+      };
+      window.addEventListener('beforeunload',e=>{
+        if([1,2].some(id=>documents[id]?.pendingWrites || documents[id]?.writeError)) {e.preventDefault();e.returnValue='';}
+      });
       window.addEventListener('beforeapprestart', event => {
         if (fileBusy) return event.preventDefault();
         for (const id of [1, 2]) {
           updateDocumentText(id);
+          if(documents[id].library){
+            if(documents[id].pendingWrites || documents[id].writeError) event.preventDefault();
+            continue;
+          }
           persistDocument(id);
           const draft = readRecord(draftKey(id));
           if (isDirty(documents[id]) &&

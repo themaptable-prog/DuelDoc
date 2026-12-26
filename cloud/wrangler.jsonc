@@ -29,5 +29,11 @@
   "vars": {
     "EDITOR_ORIGIN": "https://themaptable-prog.github.io",
     "MAIL_FROM": "DuelDoc <login@YOUR_VERIFIED_DOMAIN>"
-  }
+  },
+  "routes": [
+    {
+      "custom_domain": true,
+      "pattern": "notebook.themaptable.com"
+    }
+  ]
 }

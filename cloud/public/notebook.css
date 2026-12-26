@@ -14,11 +14,9 @@ button,a.button {min-height:42px;padding:.45rem .8rem;background:var(--panel);bo
 button.primary {background:var(--accent);color:var(--on);border-color:transparent} button:disabled {opacity:.5}
 form,.card {max-width:39rem} .actions {margin:.8rem 0} small,#status {color:var(--muted)}
 #status {min-height:1.4em} .code {font:700 2rem ui-monospace,monospace;letter-spacing:.13em}
-#workspace {display:grid;grid-template-columns:minmax(10rem,1fr) minmax(0,2.4fr);gap:1.25rem}
-#list {display:grid;gap:.35rem;max-height:50vh;overflow:auto} #list button {text-align:left;overflow-wrap:anywhere}
-#list [aria-current=true] {border-color:var(--accent);font-weight:650} .key {font-family:ui-monospace,monospace}
+.key {font-family:ui-monospace,monospace}
 [hidden]{display:none!important} :focus-visible {outline:3px solid var(--accent);outline-offset:2px}
-@media(max-width:600px){#workspace{grid-template-columns:1fr;gap:.25rem}#list {max-height:10rem} main {padding:1rem} textarea{min-height:11rem}}
+@media(max-width:600px){main {padding:1rem}}
 
 .device-code {font:600 clamp(.87rem,3.6vw,1.15rem) ui-monospace,monospace;letter-spacing:.05em;overflow-wrap:anywhere}
 dialog {background:var(--panel);color:var(--ink);max-width:min(30rem,92vw);border:1px solid var(--line);border-radius:.5rem;padding:1rem}

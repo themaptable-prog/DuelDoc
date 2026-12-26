@@ -1,6 +1,6 @@
 # Publish DuelDoc Notebook
 
-## Publish v2026.12.27.4 from the existing Windows checkout
+## Publish v2026.12.27.5 from the existing Windows checkout
 
 1. Extract the release ZIP into `C:\Layaider\Repositories\DuelDoc` and merge the folders. Keep the private `cloud/wrangler.jsonc` already on this machine. The script uses the existing Worker, D1 database and Gmail grant. The domain `themaptable.com` must be active in that Worker’s Cloudflare account.
 2. Open PowerShell 7 with Node 24 and run the following commands. The script checks the release, applies the D1 migration, attaches the branded hostname and waits for the release to respond there.
@@ -15,11 +15,22 @@ Set-Location C:\Layaider\Repositories\DuelDoc
 
 The public repository uses `cloud/wrangler.example.jsonc` as its deployment template. The publishing script removes the private configuration from Git’s index if an older release tracked it. The local file stays on disk. For a new workstation, copy the example to `cloud/wrangler.jsonc`, fill in the existing database ID and sign in with Wrangler. Preserve the Worker’s original IDENTITY_SECRET to keep accounts linked to their notes.
 
+## Device notes and cloud selection
+
+Both the branded address and GitHub Pages open the original two-pane editor. **Open** and **Notebook** show the device library. **Open a file…** uses the original file picker. Ordinary drafts and files retain the original file-saving behavior.
+
+- Choose **Keep active document on device** for a named, offline library copy. A library note opens in the active pane. Type, rename, undo, or use split view as usual.
+- Under **Cloud notebook**, connect your account. GitHub Pages opens a first-party account window. Approve the connection and keep that window open. The branded editor shows account controls inside Notebook.
+- Choose **Sync this note** beside a device note to upload it, or **Keep on device** beside a cloud note to download it. Edits are saved locally while typing. Selected notes sync while connected after edits, on Save, on returning to the editor, and periodically. Open the Notebook and reconnect after closing a Pages account window.
+- A concurrent change on another device leaves the local edits intact. **Keep edits as new cloud note** publishes the local version separately. You can then download the other version.
+- **Stop syncing** keeps both copies independently. **Remove from device** removes the local library copy. **Delete from cloud** removes the shared copy and retains downloaded copies on devices.
+- A downloaded copy is available to anyone using that browser profile, including offline and after signing out of the cloud. Remove it from the device to clear it there.
+
 ## Open an existing notebook on another device
 
-1. Start sign-in on the new device. Leave the requesting tab open. Select **Remember the notebook key on this device** if this is a personal browser you want to use for future approvals.
+1. Open Notebook in the editor and start sign-in on the new device. Leave the requesting tab open. Select **Remember the notebook key on this device** if this is a personal browser you want to use for future approvals.
 2. Open the email anywhere. If the approving browser already remembers this notebook on the same hostname, compare both codes and choose **Sign in and unlock**. The requesting device opens the notebook automatically.
-3. If the email offers **Approve sign-in**, compare the sign-in code and approve. Then open your notebook in an already unlocked browser, choose **Approve device**, and select and confirm the code displayed on the new device. This also works from the old Worker address when moving to the branded one. If the requesting tab was reloaded, choose **Request device approval** to get a fresh code.
+3. If the email offers **Approve sign-in**, compare the sign-in code and approve. Then open your notebook in an already unlocked browser, choose **Notebook → Account and device approvals → Approve device**, and select and confirm the code displayed on the new device. This also works from the old Worker address when moving to the branded one. If the requesting tab was reloaded, choose **Request device approval** to get a fresh code.
 
 A development build may have remembered a key that its browser cannot export. To enable sharing from that browser, enter the saved recovery key there once. The new device receives the key through the encrypted transfer. If all trusted devices are unavailable, use the saved recovery key to unlock a new one. First-time notebook owners should keep that recovery key in their password manager.
 
@@ -67,7 +78,7 @@ The notebook uses browser Web Crypto AES-256-GCM. Each title and body has a fres
 
 The Worker sees the email address when sending a link. D1 retains a keyed account identifier, hashed device and approval tokens, encrypted note fields, note IDs, revision numbers, times and rate counters. Each device transfer stores a temporary public key and, after approval, an encrypted envelope. Requests expire after ten minutes. Email ownership grants a session. Reading the notes also requires the notebook key. Losing all copies of the key loses access to the saved content. No password-reset email can recover that key.
 
-Local editor drafts retain DuelDoc’s existing local storage. Copying a draft creates an encrypted account copy when you save it. The original local draft remains on that device. Creating a note directly in Notebook avoids a plaintext editor draft. Notebook needs a connection to open and save cloud notes. An interrupted save keeps edits on screen for retry. Offline local editing in the original PWA continues as before.
+Unlinked editor drafts use the original local storage. Device library notes use IndexedDB with a browser-local non-exportable AES-GCM key. A pane restored with a library note stores its reference in the old draft slot. The title and text of the linked note are saved in the encrypted device library. Local libraries are specific to each browser profile and site address. The cloud account and encrypted notes are shared across both addresses.
 
 Approval links expire after 10 minutes. Sessions last 30 days. Link previews can display the approval page without authorizing a device. Saving uses a revision check. If two devices edit the same note, the second can save its edits as a copy or reopen the newer note. A notebook supports up to 256 notes, each with up to 256 KiB of UTF-8 body text.
 

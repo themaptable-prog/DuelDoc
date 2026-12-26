@@ -26,21 +26,27 @@ try {
     elseif ($matching.Count -ne 1 -or !$matching[0].custom_domain) { throw 'Review the existing route for notebook.themaptable.com before continuing.' }
     $config.routes = $routes
     $config.workers_dev = $true
+    $config.assets.directory = './.site'
+    if (!$config.build) { $config.build = @{command='node prepare-editor.mjs'} }
+    node prepare-editor.mjs
+    if ($LASTEXITCODE -ne 0) { throw 'Could not assemble the original editor for the branded address.' }
     $config | ConvertTo-Json -Depth 100 | Set-Content -Encoding utf8 wrangler.jsonc
     npx --yes wrangler@4 d1 migrations apply DB --remote
     if ($LASTEXITCODE -ne 0) { throw 'Cloudflare did not apply the device-transfer migration.' }
     npx --yes wrangler@4 deploy
     if ($LASTEXITCODE -ne 0) { throw 'Cloudflare deployment failed. Check the active zone and Wrangler account.' }
+    $lastCheck = ''
     for ($attempt=0; $attempt -lt 24; $attempt++) {
         try {
             $version = Invoke-RestMethod "https://$hostName/api/version" -TimeoutSec 6
-            if ($version.release -eq '2026.12.27.4') {
+            if ($version.release -eq '2026.12.27.5') {
                 Write-Host "Notebook release verified at https://$hostName/. Sync the public release files to GitHub Pages."
                 return
             }
-        } catch { }
+            $lastCheck = "The hostname returned release $($version.release)."
+        } catch { $lastCheck = $_.Exception.Message }
         Start-Sleep 5
     }
-    throw 'Deployment completed but the branded URL has not verified yet. Check its DNS/certificate in Cloudflare before syncing Pages.'
+    throw "Worker deployed. This PC could not verify the release: $lastCheck Open https://$hostName/api/version in Chrome. Expected 2026.12.27.5."
 }
 finally { Pop-Location }

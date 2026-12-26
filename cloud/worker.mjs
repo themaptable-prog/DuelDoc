@@ -120,7 +120,7 @@ async function start(req, env, now, origin, mailer) {
 async function api(req, env, url, mailer) {
   const path = url.pathname, method = req.method, db = env.DB;
   const now = Math.floor(Date.now()/1000);
-  if(method==='GET' && path==='/api/version') return json({release:'2026.12.27.4'});
+  if(method==='GET' && path==='/api/version') return json({release:'2026.12.27.5'});
   if (method !== 'GET' && req.headers.get('Origin') !== url.origin) fail(403,'Open the notebook to continue.');
   if (method === 'POST' && path === '/api/start') return start(req,env,now,url.origin,mailer);
   const token = (req.headers.get('Cookie') || '').split(/;\s*/).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
@@ -216,8 +216,12 @@ export async function handle(req, env, mailer = fetch) {
   out.headers.set('Cache-Control','no-store');
   out.headers.set('Referrer-Policy','no-referrer');
   out.headers.set('X-Content-Type-Options','nosniff');
-  out.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
-  out.headers.set('X-Frame-Options','DENY');
+  const accountPage=['/account','/account.html'].includes(url.pathname);
+  const editorPage=['/','/index','/index.html'].includes(url.pathname);
+  const framing=accountPage?"'self'":"'none'";
+  out.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'"+
+    (editorPage?" 'unsafe-inline'":"")+"; img-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; frame-ancestors "+framing+"; base-uri 'none'; form-action 'self'");
+  out.headers.set('X-Frame-Options',accountPage?'SAMEORIGIN':'DENY');
   return out;
 }
 export default {

@@ -14,8 +14,8 @@
 <dialog id="approvals"><h2>Approve a device</h2><p>Approve only when the full device code matches the one on the other screen. Approval shares access to all notes in this notebook.</p>
 <form id="enableShare" hidden><label for="legacyRecovery">Recovery key</label><input type="password" autocomplete="off" id="legacyRecovery" required><p>This browser remembers a key from an earlier release. Enter your recovery key once to enable sharing.</p><label><input type="checkbox" id="rememberUpgrade" checked> Remember on this device</label><button>Enable sharing</button></form>
 <div id="deviceList"></div><p id="deviceStatus" role="status"></p><div class="actions"><button id="reloadPairs">Refresh</button><button id="closePairs">Done</button></div></dialog>
-<section id="workspace" hidden><aside><h2>Notes</h2><div class="actions"><button id="newNote">New note</button><button id="refresh">Refresh list</button></div><nav id="list" aria-label="Notes"></nav></aside>
-<div><form id="noteForm" autocomplete="off"><label for="title">Title</label><input id="title" maxlength="150" spellcheck="false" required><label for="body">Note</label><textarea id="body" spellcheck="false"></textarea>
-<div class="actions"><button class="primary" id="save">Save note</button><button type="button" id="saveCopy" hidden>Save as a copy</button><button type="button" id="remove" hidden>Delete</button></div></form></div></section>
+<section id="workspace" hidden><h2>Connect to the editor</h2>
+<p id="connectionHint">Waiting for the editor connection…</p><button id="connectEditor" class="primary" disabled>Connect this editor</button>
+<a href="/" class="button" target="_top">Open DuelDoc</a></section>
 <p id="status" role="status" aria-live="polite">Connecting…</p><button id="retry" hidden>Retry connection</button>
 </main></body></html>

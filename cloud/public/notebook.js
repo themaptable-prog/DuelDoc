@@ -5,25 +5,66 @@ import {receiver,fingerprint,receive,envelopeFor,rememberCode,recalledCode} from
 let incoming=null, pairTimer, sharedCode=null;
 const el=id=>document.getElementById(id);
 const views=['login','pending','unlock','workspace'];
-let account=null, proof=null, key=null, note=null, dirty=false, busy=false, timer, view='';
-let skipRemembered=false, editorOrigin=null, pendingSave=null;
-const importNonce=new URLSearchParams(location.hash.slice(1)).get('import');
-if(importNonce) history.replaceState(null,'',location.pathname);
-let awaitingDraft=!!(importNonce && window.opener);
-function requestDraft() {
-  if(!awaitingDraft || !editorOrigin || !window.opener) return;
-  window.opener.postMessage({type:'dueldoc-request-draft',nonce:importNonce},editorOrigin);
-  tell('Waiting for the active document from the editor tab…');
+let account=null, proof=null, key=null, busy=false, timer, view='';
+let skipRemembered=false, editorOrigin=null;
+const channelId=location.hash.slice(1);
+history.replaceState(null,'',location.pathname);
+const editor=window.opener || (window.parent!==window ? window.parent : null);
+let peerOrigin=null, connected=false;
+function notify(type, values={}) {
+  if(editor && peerOrigin) editor.postMessage({channelId,type,...values},peerOrigin);
 }
-window.addEventListener('message',event=>{
-  if(!awaitingDraft || !key || event.origin!==editorOrigin || event.source!==window.opener ||
-     event.data?.type!=='dueldoc-draft' || event.data.nonce!==importNonce ||
-     typeof event.data.title!=='string' || typeof event.data.body!=='string') return;
-  awaitingDraft=false;
-  if(dirty && !confirm('Replace unsaved edits with the document from the editor?')) return;
-  clearEditor();el('title').value=event.data.title.slice(0,150);el('body').value=event.data.body;
-  dirty=true;tell('Document copied into the notebook editor. Choose Save note to encrypt and store it.');
+window.addEventListener('message',async event=>{
+  const msg=event.data;
+  if(!editor || event.source!==editor || !channelId || msg?.channelId!==channelId) return;
+  if(event.origin!==location.origin && event.origin!==editorOrigin) return;
+  if(msg.type==='hello') {
+    peerOrigin=event.origin;
+    if(view==='workspace') prepareConnection();
+    return;
+  }
+  if(!connected || !key || event.origin!==peerOrigin || msg.type!=='request' || msg.account!==account) return;
+  const owner=account, sessionKey=key;
+  try {
+    const data=await notebookRequest(msg,owner,sessionKey);
+    if(key===sessionKey && connected) notify('response',{id:msg.id,data});
+  } catch(error){notify('response',{id:msg.id,error:error.message,status:error.status});}
 });
+function prepareConnection(){
+  if(!peerOrigin) return;
+  el('connectEditor').disabled=false;
+  el('connectionHint').textContent='Allow the editor at '+peerOrigin+' to sync notes with this notebook.';
+  if(peerOrigin===location.origin || connected) connectEditor();
+}
+function connectEditor(){
+  if(!peerOrigin || !key) return;
+  connected=true;
+  el('connectEditor').hidden=true;
+  el('connectionHint').textContent='Connected. Return to the editor to choose notes. Keep this account window open while syncing.';
+  notify('connected',{account});
+}
+el('connectEditor').onclick=connectEditor;
+async function notebookRequest(msg,owner,k) {
+  const {operation,values:v}=msg;
+  const call=(path,method,value)=>api(path,method,value,owner);
+  if(operation==='list') {
+    const rows=await call('notes');
+    return Promise.all(rows.map(async row=>({id:row.id,rev:row.rev,title:await open(k,[owner,row.id,row.rev,'title'],row.title)})));
+  }
+  if(!/^[a-f0-9-]{36}$/i.test(v?.id)) throw Error('Invalid note.');
+  const path='notes/'+v.id;
+  if(operation==='get') {
+    const row=await call(path);
+    const [title,body]=await Promise.all(['title','body'].map(field=>open(k,[owner,row.id,row.rev,field],row[field])));
+    return {id:row.id,rev:row.rev,title,body};
+  }
+  if(operation==='put') {
+    const [title,body]=await Promise.all(['title','body'].map(field=>seal(k,[owner,v.id,v.base+1,field],v[field])));
+    return call(path,'PUT',{title,body,base:v.base});
+  }
+  if(operation==='delete') return call(path,'DELETE',{base:v.base});
+  throw Error('Unknown notebook action.');
+}
 const tell=message=>{el('status').textContent=message;};
 const vaultApi=(path,method,value)=>api(path,method,value,account);
 function show(next) {
@@ -36,20 +77,14 @@ function show(next) {
   el('logout').hidden=!['unlock','workspace'].includes(next);
   el('retry').hidden=true;
 }
-function clearEditor() {
-  note=null; pendingSave=null; dirty=false;
-  el('title').value=''; el('body').value='';
-  el('remove').hidden=el('saveCopy').hidden=true;
-  for(const item of el('list').children) item.removeAttribute('aria-current');
-}
 function clearSecrets() {
   key=null;sharedCode=null;incoming=null;clearTimeout(pairTimer);
   el('legacyRecovery').value='';el('deviceList').replaceChildren();if(el('approvals').open) el('approvals').close();
-  clearEditor(); el('list').replaceChildren();
+  connected=false;notify('disconnected');el('connectEditor').hidden=false;
   el('generated').value=el('keyInput').value='';
   el('backedUp').checked=el('rememberPending').checked=el('remember').checked=false;
 }
-function canLeave() {return !dirty || confirm('Discard unsaved edits to this note?');}
+
 async function run(fn) {
   if(busy) return;
   busy=true;
@@ -81,9 +116,7 @@ async function validKey(candidate) {
 }
 async function enter(candidate) {
   if(incoming) vaultApi('pair/cancel','POST',{id:incoming.request.id}).catch(()=>{});
-  incoming=null;key=candidate;show('workspace');clearEditor();
-  await listNotes();
-  tell('Notebook unlocked.');requestDraft();
+  incoming=null;key=candidate;show('workspace');prepareConnection();tell('Notebook unlocked.');
 }
 el('rememberPending').onchange=()=>{el('remember').checked=el('rememberPending').checked;};
 function pending(state) {
@@ -245,69 +278,18 @@ async function forget() {
   catch {return false;}
 }
 action('lock','click',async()=>{
-  if(!canLeave()) return;
   const forgotten=await forget();clearSecrets();showUnlock();
   tell(forgotten?'Notebook locked.':'Locked here. Browser storage could not confirm removal of the remembered key.');
 });
 action('logout','click',async()=>{
-  if(!canLeave()) return;
   const forgotten=await forget();
   clearSecrets();showUnlock();
   await api('logout','POST',{});
   account=proof=null;el('email').value='';show('login');
   tell(forgotten?'Signed out.':'Signed out. Browser storage could not confirm removal of the remembered key.');
 });
-async function listNotes() {
-  const rows=await vaultApi('notes');
-  const buttons=await Promise.all(rows.map(async row=>{
-    const label=await open(key,[account,row.id,row.rev,'title'],row.title);
-    const button=document.createElement('button');
-    button.textContent=label;button.dataset.id=row.id;
-    if(note?.id===row.id) button.setAttribute('aria-current','true');
-    button.onclick=()=>run(async()=>{
-      if(!canLeave()) return;
-      const full=await vaultApi('notes/'+row.id);
-      const [title,body]=await Promise.all(['title','body'].map(field=>open(key,[account,full.id,full.rev,field],full[field])));
-      clearEditor();note={id:full.id,rev:full.rev};
-      el('title').value=title;el('body').value=body;
-      el('remove').hidden=false;button.setAttribute('aria-current','true');tell('');
-    });
-    return button;
-  }));
-  el('list').replaceChildren(...buttons);
-  if(!rows.length) el('list').textContent='No saved notes yet.';
-}
-action('refresh','click',async()=>{await listNotes();tell(dirty?'List refreshed. Your edits are still here.':'List refreshed.');});
-action('newNote','click',async()=>{if(canLeave()){clearEditor();tell('New note.');setTimeout(()=>el('title').focus(),0);}});
-for(const id of ['title','body']) el(id).oninput=()=>{dirty=true;tell('Unsaved edits');};
-async function save(asCopy) {
-  const title=el('title').value.trim(), body=el('body').value;
-  if(!title) throw new Error('Enter a title.');
-  if(new TextEncoder().encode(body).length>256*1024) throw new Error('Keep this note under 256 KiB.');
-  const base=asCopy?0:(note?.rev || 0);
-  // Keep the same encrypted request for a retry if its acknowledgement is lost.
-  const previous=pendingSave?.asCopy===asCopy ? pendingSave : null;
-  const id=previous?.id || (!asCopy && note?.id) || crypto.randomUUID();
-  if(!previous || previous.title!==title || previous.body!==body || previous.payload.base!==base) {
-    const boxes=await Promise.all([['title',title],['body',body]].map(([field,value])=>seal(key,[account,id,base+1,field],value)));
-    pendingSave={id,asCopy,title,body,payload:{base,title:boxes[0],body:boxes[1]}};
-  }
-  try {await vaultApi('notes/'+id,'PUT',pendingSave.payload);}
-  catch(e) {if(e.status===409) el('saveCopy').hidden=false;throw e;}
-  note={id,rev:base+1};dirty=false;pendingSave=null;
-  el('remove').hidden=false;el('saveCopy').hidden=true;
-  tell(asCopy?'Copy saved.':'Saved.');
-  await listNotes();
-}
-action('noteForm','submit',()=>save(false));
-action('saveCopy','click',()=>save(true));
-action('remove','click',async()=>{
-  if(!note || !confirm('Delete this note from your account?')) return;
-  await vaultApi('notes/'+note.id,'DELETE',{base:note.rev});
-  clearEditor();await listNotes();tell('Note deleted.');
-});
 el('retry').onclick=checkSession;
-window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
+window.addEventListener('pagehide',()=>notify('disconnected'));
 window.addEventListener('pageshow',event=>{if(event.persisted) location.reload();});
 function resume() {
   if(view==='pending' && !document.hidden){clearTimeout(timer);checkSession();}
