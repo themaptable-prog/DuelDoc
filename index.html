@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
-  <title>Dual Doc v2026.12.22.1</title>
+  <title>Dual Doc v2026.12.26.1</title>
   <meta name="theme-color" content="#121212">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png">
@@ -402,6 +402,7 @@
         <div class="separator"></div>
         <button class="btn active" id="btnWrap" title="Toggle Text Wrap">Wrap</button>
         <button class="btn" id="btnTheme" title="Toggle Dark/Light Mode">🌙</button>
+        <button class="btn" id="btnNotebook" aria-haspopup="dialog">Notebook</button>
         <button class="btn" id="btnOptions" aria-haspopup="dialog">App</button>
       </div>
     </header>
@@ -473,6 +474,15 @@
   <button class="floating-toggle-circle" id="btnToggleMenus" title="Tap to hide toolbars · Drag to move" aria-label="Hide toolbars" aria-pressed="false">⛶</button>
   <div class="caret-measure" id="caretMeasure" aria-hidden="true"></div>
 
+  <dialog class="replace-dialog" id="notebookDialog" aria-labelledby="notebookTitle">
+    <h2 id="notebookTitle">Encrypted notebook</h2>
+    <p id="notebookMessage" role="status"></p>
+    <div class="button-group">
+      <a class="btn" id="openNotebook" target="_blank" rel="noopener" hidden>Open notebook</a>
+      <button class="btn" id="copyToNotebook" hidden>Copy active document</button>
+      <form method="dialog"><button class="btn">Done</button></form>
+    </div>
+  </dialog>
   <dialog class="replace-dialog" id="appOptions" aria-labelledby="optionsTitle">
     <h2 id="optionsTitle">App settings</h2>
     <label><input type="checkbox" id="showFloat" checked> Show floating fullscreen button</label>
@@ -502,6 +512,7 @@
 
   <script src="./history.js"></script>
   <script src="./floating.js" defer></script>
+  <script src="./notebook-launch.js" defer></script>
   <script src="./offline.js" defer></script>
   <script>
     (function () {
