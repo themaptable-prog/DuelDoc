@@ -16,7 +16,7 @@ try {
     }
     git check-ignore --quiet -- wrangler.jsonc
     if ($LASTEXITCODE -ne 0) { throw 'The private Wrangler configuration must be ignored before syncing this checkout.' }
-    node --test test/notebook.test.mjs test/gmail.test.mjs
+    node --test test/notebook.test.mjs test/gmail.test.mjs test/pwa.test.mjs
     if ($LASTEXITCODE -ne 0) { throw 'Local release checks failed.' }
     $hostName = 'notebook.themaptable.com'
     $routes = @($config.routes | Where-Object { $null -ne $_ })
@@ -39,7 +39,7 @@ try {
     for ($attempt=0; $attempt -lt 24; $attempt++) {
         try {
             $version = Invoke-RestMethod "https://$hostName/api/version" -TimeoutSec 6
-            if ($version.release -eq '2026.12.27.5') {
+            if ($version.release -eq '2026.12.27.6') {
                 Write-Host "Notebook release verified at https://$hostName/. Sync the public release files to GitHub Pages."
                 return
             }
@@ -47,6 +47,6 @@ try {
         } catch { $lastCheck = $_.Exception.Message }
         Start-Sleep 5
     }
-    throw "Worker deployed. This PC could not verify the release: $lastCheck Open https://$hostName/api/version in Chrome. Expected 2026.12.27.5."
+    throw "Worker deployed. This PC could not verify the release: $lastCheck Open https://$hostName/api/version in Chrome. Expected 2026.12.27.6."
 }
 finally { Pop-Location }

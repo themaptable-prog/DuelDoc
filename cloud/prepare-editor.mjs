@@ -6,8 +6,13 @@ await cp(new URL('public/',here),site,{recursive:true});
 await cp(new URL('public/index.html',here),new URL('account.html',site));
 const root=new URL('../',here);
 const files=['history.js','device-notes.js','floating.js','notebook-launch.js','offline.js','sw.js',
-  'manifest.webmanifest','icon-192.png','icon-512.png','notebook-url.json'];
+  'icon-192.png','icon-512.png','notebook-url.json'];
 for(const name of files) await cp(new URL(name,root),new URL(name,site));
+// The dedicated hostname previously installed with the origin root as its identity.
+const manifest=JSON.parse(await readFile(new URL('manifest.webmanifest',root),'utf8'));
+manifest.id='/';
+manifest.related_applications=[{platform:'webapp',url:'./manifest.webmanifest',id:'https://notebook.themaptable.com/'}];
+await writeFile(new URL('manifest.webmanifest',site),JSON.stringify(manifest,null,2)+'\n');
 const html=await readFile(new URL('index.html',root),'utf8');
 const inline=html.match(/<script>([\s\S]+?)<\/script>/);
 if(!inline) throw Error('Missing editor script');

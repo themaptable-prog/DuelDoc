@@ -1,6 +1,6 @@
 # Publish DuelDoc Notebook
 
-## Publish v2026.12.27.5 from the existing Windows checkout
+## Publish v2026.12.27.6 from the existing Windows checkout
 
 1. Extract the release ZIP into `C:\Layaider\Repositories\DuelDoc` and merge the folders. Keep the private `cloud/wrangler.jsonc` already on this machine. The script uses the existing Worker, D1 database and Gmail grant. The domain `themaptable.com` must be active in that Worker’s Cloudflare account.
 2. Open PowerShell 7 with Node 24 and run the following commands. The script checks the release, applies the D1 migration, attaches the branded hostname and waits for the release to respond there.
@@ -14,6 +14,12 @@ Set-Location C:\Layaider\Repositories\DuelDoc
 4. Once that test passes, sync the release files to GitHub using your usual workflow. From [the Pages editor](https://themaptable-prog.github.io/DuelDoc/), open Notebook and confirm the branded address. In an installed copy, choose **App → Check for updates**, then apply the update.
 
 The public repository uses `cloud/wrangler.example.jsonc` as its deployment template. The publishing script removes the private configuration from Git’s index if an older release tracked it. The local file stays on disk. For a new workstation, copy the example to `cloud/wrangler.jsonc`, fill in the existing database ID and sign in with Wrangler. Preserve the Worker’s original IDENTITY_SECRET to keep accounts linked to their notes.
+
+## Chrome installation after the identity fix
+
+On GitHub Pages, older releases declared a shared root app ID. If Chrome offers to update another installed app, cancel that prompt. Deploy the Worker and sync the Pages release. Open your usual editor address in a regular Chrome tab, use **App → Check for updates** and **Restart to update** if offered, then install **Dual Doc**. A Pages installation made under the old shared ID may need this one-time separate install. Existing notes remain in the browser profile for that address. Keep site data and the other installed apps in place.
+
+The dedicated notebook hostname retains its existing Chrome app ID. Chrome treats the branded and GitHub Pages addresses as separate installations; use the address where your local drafts are stored.
 
 ## Device notes and cloud selection
 
@@ -84,6 +90,6 @@ Approval links expire after 10 minutes. Sessions last 30 days. Link previews can
 
 ## Release checks
 
-Use Node 24 and run `node --test cloud/test/gmail.test.mjs cloud/test/notebook.test.mjs` from the repository root. The tests use simulated Google responses and a local SQLite database. Complete the two-device sign-in check above after deployment.
+Use Node 24 and run `node --test cloud/test/gmail.test.mjs cloud/test/notebook.test.mjs cloud/test/pwa.test.mjs` from the repository root. The tests use simulated Google responses and a local SQLite database. Complete the two-device sign-in check above after deployment.
 
 [Google Desktop OAuth](https://developers.google.com/identity/protocols/oauth2/native-app) · [Google refresh-token lifetime](https://developers.google.com/identity/protocols/oauth2#expiration) · [Gmail send permission](https://developers.google.com/workspace/gmail/api/auth/scopes) · [Gmail Sent label](https://developers.google.com/workspace/gmail/api/guides/labels)
