@@ -1,5 +1,5 @@
 // Change the release with every app-shell update.
-const release = '2026.12.27.7';
+const release = '2026.12.27.8';
 const scope = new URL(self.registration.scope);
 const prefix = 'dual-doc:' + scope.pathname + ':';
 const cacheName = prefix + release;

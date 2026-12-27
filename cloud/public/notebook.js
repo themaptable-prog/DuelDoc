@@ -11,12 +11,16 @@ const channelId=location.hash.slice(1);
 history.replaceState(null,'',location.pathname);
 const editor=window.opener || (window.parent!==window ? window.parent : null);
 let peerOrigin=null, connected=false;
+// Wake a throttled editor without ever sending account data to an unknown origin.
+if(editor && channelId)editor.postMessage({type:'awake'},'*');
 function notify(type, values={}) {
   if(editor && peerOrigin) editor.postMessage({channelId,type,...values},peerOrigin);
 }
 window.addEventListener('message',async event=>{
   const msg=event.data;
   if(!editor || event.source!==editor || !channelId || msg?.channelId!==channelId) return;
+  // Acknowledge loading even before sign-in. No identity or note data in this reply.
+  if(msg.type==='hello')editor.postMessage({channelId,type:'ready'},event.origin);
   if(event.origin!==location.origin && event.origin!==editorOrigin) return;
   if(msg.type==='hello') {
     peerOrigin=event.origin;
@@ -40,12 +44,18 @@ function connectEditor(){
   if(!peerOrigin || !key) return;
   connected=true;
   el('connectEditor').hidden=true;
+  el('openEditor').hidden=true;
+  el('returnEditor').hidden=peerOrigin===location.origin;
   el('connectionHint').textContent=peerOrigin===location.origin
     ? 'Connected to this editor. Signing out leaves device copies available unless you choose to remove them.'
     : 'Connected. Return to the editor to choose notes. Keep this account window open while syncing.';
   notify('connected',{account});
 }
 el('connectEditor').onclick=connectEditor;
+el('returnEditor').onclick=()=>{
+  if(editor && !editor.closed)editor.focus();
+  else tell('The editor was closed. Open Notebook from the editor to reconnect.');
+};
 async function notebookRequest(msg,owner,k) {
   const {operation,values:v}=msg;
   const call=(path,method,value)=>api(path,method,value,owner);
@@ -83,6 +93,7 @@ function clearSecrets(details={}) {
   key=null;sharedCode=null;incoming=null;clearTimeout(pairTimer);
   el('legacyRecovery').value='';el('deviceList').replaceChildren();if(el('approvals').open) el('approvals').close();
   connected=false;notify('disconnected',details);el('connectEditor').hidden=false;
+  el('returnEditor').hidden=true;el('openEditor').hidden=false;
   el('generated').value=el('keyInput').value='';
   el('backedUp').checked=el('rememberPending').checked=el('remember').checked=false;
 }
@@ -280,7 +291,7 @@ async function forget() {
   catch {return false;}
 }
 action('lock','click',async()=>{
-  const forgotten=await forget();clearSecrets();showUnlock();
+  const forgotten=await forget();clearSecrets({locked:true});showUnlock();
   tell(forgotten?'Notebook locked.':'Locked here. Browser storage could not confirm removal of the remembered key.');
 });
 action('logout','click',async()=>{
@@ -302,10 +313,10 @@ action('logout','click',async()=>{
     (revisions?' Check the editor for the device removal summary.':''));
 });
 el('retry').onclick=checkSession;
-window.addEventListener('pagehide',()=>notify('disconnected'));
+window.addEventListener('pagehide',()=>notify('leaving'));
 window.addEventListener('pageshow',event=>{if(event.persisted) location.reload();});
 function resume() {
-  if(view==='pending' && !document.hidden){clearTimeout(timer);checkSession();}
+  if((view==='pending' || !el('retry').hidden) && !document.hidden){clearTimeout(timer);checkSession();}
 }
 window.addEventListener('online',resume);
 document.addEventListener('visibilitychange',resume);

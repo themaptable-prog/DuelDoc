@@ -1,6 +1,6 @@
 # Publish DuelDoc Notebook
 
-## Publish v2026.12.27.7 from the existing Windows checkout
+## Publish v2026.12.27.8 from the existing Windows checkout
 
 1. Extract the release ZIP into `C:\Layaider\Repositories\DuelDoc` and merge the folders. Keep the private `cloud/wrangler.jsonc` already on this machine. The script uses the existing Worker, D1 database and Gmail grant. The domain `themaptable.com` must be active in that Worker’s Cloudflare account.
 2. Open PowerShell 7 with Node 24 and run the following commands. The script checks the release, applies any pending D1 migrations, attaches the branded hostname and waits for the release to respond there.
@@ -11,9 +11,17 @@ Set-Location C:\Layaider\Repositories\DuelDoc
 ```
 
 3. Open [the branded notebook](https://notebook.themaptable.com/) and sign in. Test opening an existing note from a second device using the instructions below. The old Worker address also serves the same notebook during the transition.
-4. Once that test passes, sync all release files, including the new note-index.js and cloud/test/index.test.mjs, to GitHub using your usual workflow. From [the Pages editor](https://themaptable-prog.github.io/DuelDoc/), open Notebook and confirm the branded address. In an installed copy, choose **App → Check for updates**, then apply the update.
+4. Once that test passes, sync all release files, including cloud/test/connection.test.mjs, to GitHub using your usual workflow. From [the Pages editor](https://themaptable-prog.github.io/DuelDoc/), open Notebook and confirm the branded address. In an installed copy, choose **App → Check for updates**, then apply the update.
 
 The public repository uses `cloud/wrangler.example.jsonc` as its deployment template. The publishing script removes the private configuration from Git’s index if an older release tracked it. The local file stays on disk. For a new workstation, copy the example to `cloud/wrangler.jsonc`, fill in the existing database ID and sign in with Wrangler. Preserve the Worker’s original IDENTITY_SECRET to keep accounts linked to their notes.
+
+## Notebook connection in .8
+
+- Keep using the address where your existing notes are saved. The branded editor loads its account panel inside the app. The GitHub Pages editor opens a separate account window. After connecting, choose **Return to editor** and leave that window open for live sync.
+- If the account window closes or fails to load, **Notebook** still opens the device index. The Cloud filter switches back to All. Open a downloaded note and continue editing. Use **Reconnect** to bring cloud access back. Allow pop-ups for the Pages editor if Chrome blocks the account window.
+- During a temporary disconnect the editor can display the last cloud titles for up to five minutes in the open tab. These titles are marked **Cloud only · last seen**. Reconnect to download the text. Choose **Keep on device** for notes you need offline. Closing a tab or starting a new account session clears the preview. Lock and sign-out clear cloud previews immediately in the connected editor.
+- While a notebook is connected, the index hides downloaded notes linked to other accounts. These copies still exist in that browser profile. Sign-out and browser storage behaviour are described below.
+- If the connection drops, the branded editor can retry in place. GitHub Pages needs a click on **Reconnect** to reopen a closed account window. Pending device changes sync after reconnection. No DNS settings, keys or local storage need to be reset for this update.
 
 ## Chrome installation after the identity fix
 
@@ -23,7 +31,7 @@ The dedicated notebook hostname retains its existing Chrome app ID. Chrome treat
 
 ## Using the note index
 
-The original two-pane editor runs on both hosts. Each address has its own device library. Start on the address where you already keep your drafts. Updating from .6 uses the same local records, app IDs, database and encryption keys.
+The original two-pane editor runs on both hosts. Each address has its own device library. Start on the address where you already keep your drafts. Updating from .7 uses the same local records, app IDs, database and encryption keys.
 
 1. Open **Notebook** or **Open**. Choose **New note** to create a named device note, **Keep active document** to add the current document, or **Open a file** to use the original file picker. The editor still supports ordinary files and drafts. A device note saves while you type.
 2. **Connect notebook** opens the account panel on the branded host. On GitHub Pages, approve the connection in the separate account window and keep that window open for sync. Reconnect if you close it.

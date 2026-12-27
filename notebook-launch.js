@@ -10,75 +10,197 @@
   const tabs=[...dialog.querySelectorAll('[data-filter]')];
   const dateFormat=new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short',year:'numeric'});
   const clock=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
-  function connection(){
-    const state=el('connectionState');
-    state.dataset.state=!navigator.onLine || syncError?'error':syncing?'busy':owner?'ready':'';
-    state.textContent=!navigator.onLine?'Offline · device copies available':syncError?'Sync interrupted':
-      !owner?'On this device':syncing?'Syncing…':lastSync?'Last sync '+clock.format(lastSync):'Connected';
-    el('accountConnect').disabled=!navigator.onLine && !peer;
-    el('syncNow').hidden=!owner;
-    el('syncNow').disabled=!!syncing || !navigator.onLine;
-    el('accountConnect').textContent=hosted && !frame.hidden?'Hide account':owner?'Account & devices':'Connect notebook';
-  }
-  let url=hosted?new URL(location.origin):null, peer=null, nonce='', owner=null, remote=[], syncing=null, greeting;
+  let url=hosted?new URL(location.origin):null, peer=null, nonce='', owner=null, remote=[], syncing=null;
+  let greeting, timeout, retryTimer, expiry, loading=false, ready=false, notice='', reconnect=false;
+  let lastAccount=null, session=0, deviceRows=[], configPromise;
   const requests=new Map();
   const tell=text=>{el('notebookMessage').textContent=text;};
-  function disconnect() {
-    owner=null;remote=[];syncError='';lastSync=null;entries=[];
-    el('noteList').replaceChildren();connection();
-    for(const pending of requests.values()) pending.reject(Error('Notebook disconnected. Your device copies are available.'));
-    requests.clear();el('syncNow').hidden=true;
+  const remembered=()=>{try{return sessionStorage.getItem('dueldoc-connected')==='1';}catch{return false;}};
+  function connection(){
+    const state=el('connectionState'), online=navigator.onLine;
+    state.dataset.state=!online || syncError?'error':loading || syncing?'busy':owner?'ready':reconnect?'error':'';
+    state.textContent=!online?'Offline · device copies available':loading?'Connecting…':syncError?'Sync interrupted':
+      owner?(syncing?'Syncing…':lastSync?'Last sync '+clock.format(lastSync):'Connected'):
+      peer?'Account open':reconnect?'Sync paused':'On this device';
+    el('accountConnect').disabled=loading || (!online && !peer);
+    el('syncNow').hidden=!owner;
+    el('syncNow').disabled=!!syncing || !online;
+    el('syncNow').textContent=syncError?'Retry sync':'Sync now';
+    el('accountConnect').textContent=loading?'Connecting…':hosted && !frame.hidden?'Hide account':
+      owner?'Account & devices':peer?'Open account':reconnect?'Reconnect':'Connect notebook';
+  }
+  function configure(){
+    if(url || location.protocol==='file:')return Promise.resolve();
+    if(!configPromise)configPromise=(async()=>{
+      const response=await fetch('./notebook-url.json',{signal:AbortSignal.timeout(6000)});
+      if(!response.ok)throw Error('Missing notebook address.');
+      const configured=new URL((await response.json()).url);
+      if(configured.protocol==='https:' && !configured.username && !configured.password)url=configured;
+    })().catch(()=>{}).finally(()=>{configPromise=null;});
+    return configPromise;
+  }
+  function refreshIndex(){
+    const account=owner || lastAccount;
+    const visible=deviceRows.filter(row=>!account || !row.account || row.account===account);
+    entries=index.merge(visible,remote,account);
+    connection();
+    if(dialog.open)draw();
+  }
+  function forgetList(){
+    clearTimeout(expiry);
+    lastAccount=null;remote=[];lastSync=null;
+  }
+  function endSession(temporary=false){
+    session++;owner=null;syncError='';syncing=null;
+    clearTimeout(editTimer);
+    for(const pending of requests.values())pending.reject(Error('Sync paused. Device copies remain available.'));
+    requests.clear();
+    if(!temporary)forgetList();
+    else if(lastAccount){
+      // This short-lived snapshot contains titles and revisions only. Never persist it.
+      clearTimeout(expiry);
+      expiry=setTimeout(()=>{
+        if(owner)return;
+        forgetList();if(filter==='cloud')filter='all';
+        notice='Reconnect to refresh the cloud list. Device notes are available.';
+        tell(notice);refreshIndex();
+      },5*60*1000);
+    }
+    if(filter==='cloud')filter='all';
+    expanded='';
+  }
+  function detach(){
+    clearInterval(greeting);clearTimeout(timeout);clearTimeout(retryTimer);
+    nonce='';peer=null;loading=false;ready=false;
+    frame.onload=null;frame.hidden=true;frame.removeAttribute('src');
+  }
+  function pause(message, retry=false){
+    if(loading && !hosted && peer && !peer.closed){try{peer.close();}catch{}}
+    detach();
+    endSession(true);
+    reconnect=true;notice=message;tell(notice);
+    refreshIndex();render().catch(report);
+    if(retry && hosted && navigator.onLine){
+      retryTimer=setTimeout(()=>{if(!peer && navigator.onLine)connect(true);},4000);
+    }
   }
   function call(operation,values={}) {
     if(!owner || !peer || peer.closed) return Promise.reject(Error('Reconnect the notebook to sync.'));
     const id=crypto.randomUUID();
     return new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>{requests.delete(id);reject(Error('Sync timed out. Your device copy is safe to retry.'));},20000);
+      const timer=setTimeout(()=>{
+        requests.delete(id);
+        reject(Error('Sync timed out. Your device copy is safe to retry.'));
+        pause('The account stopped responding. Reconnect to resume syncing.',true);
+      },20000);
       requests.set(id,{resolve:v=>{clearTimeout(timer);resolve(v);},reject:e=>{clearTimeout(timer);reject(e);}});
       peer.postMessage({type:'request',id,channelId:nonce,account:owner,operation,values},url.origin);
     });
   }
-  function connect() {
-    if(!url){tell('The cloud address is unavailable. Reopen Notebook when online.');return;}
-    if(peer && !peer.closed) {
-      if(hosted) {frame.hidden=!frame.hidden;el('indexBody').scrollTop=0;connection();} else peer.focus();
+  const closedMessage='Account window closed. Device notes are available. Reconnect to sync or open cloud notes.';
+  const unavailable='Could not reach the notebook. Keep editing device notes and reconnect when the connection returns.';
+  async function connect(automatic=false){
+    if(loading)return;
+    if(peer && !peer.closed){
+      if(hosted){frame.hidden=!frame.hidden;el('indexBody').scrollTop=0;connection();}
+      else peer.focus();
       return;
     }
-    disconnect();nonce=crypto.randomUUID();
-    const target=new URL('/account.html',url);target.hash=nonce;
-    if(hosted){frame.hidden=false;frame.src=target.href;peer=frame.contentWindow;el('indexBody').scrollTop=0;connection();}
-    else peer=window.open(target.href,'_blank','popup,width=540,height=720');
-    if(!peer){tell('Allow this site to open the notebook account window.');return;}
-    const hello=()=>peer?.postMessage({type:'hello',channelId:nonce},url.origin);
-    clearInterval(greeting);greeting=setInterval(()=>{
-      if(!peer || peer.closed){clearInterval(greeting);peer=null;disconnect();render().catch(report);return;}
-      if(!owner) hello();
-    },700);
-    hello();tell('Unlock your account to sync selected notes.');
-    render().catch(report);
+    if(peer)pause(closedMessage);
+    if(!navigator.onLine){connection();return;}
+    clearTimeout(retryTimer);
+    loading=true;ready=false;
+    const attempt=nonce=crypto.randomUUID();
+    notice='Checking the notebook connection…';tell(notice);connection();
+    try {
+      if(!hosted){
+        // Reserve the window during the click, before awaiting the network.
+        peer=window.open('about:blank','_blank','popup,width=540,height=720');
+        if(!peer || peer.closed)return pause('Allow pop-ups for this editor, then choose Reconnect. Device notes are available.');
+        peer.document.title='DuelDoc Notebook';
+        peer.document.body.textContent='Connecting to your DuelDoc notebook…';
+        await configure();
+        if(nonce!==attempt)return;
+        if(!url)return pause('Could not load the notebook address. Reconnect to try again.');
+      }
+      const target=new URL('/account',url);
+      // Check reachability without cookies before navigating a visible window.
+      // A cross-origin opaque result still needs a verified ready message below.
+      const probe=await fetch(target,{method:'HEAD',credentials:'omit',mode:'no-cors',
+        cache:'no-store',signal:AbortSignal.timeout(6500)});
+      if(nonce!==attempt)return;
+      if(probe.type!=='opaque' && !probe.ok)throw Error('Account unavailable');
+      target.hash=attempt;
+      if(hosted){
+        frame.hidden=true;frame.src=target.href;peer=frame.contentWindow;
+      }else{
+        if(peer.closed)return pause(closedMessage);
+        peer.location.replace(target.href);
+      }
+      const ping=()=>{
+        if(nonce!==attempt)return;
+        if(!peer || peer.closed)return pause(closedMessage);
+        if(!owner)peer.postMessage({type:'hello',channelId:attempt},url.origin);
+      };
+      greeting=setInterval(ping,700);
+      // An account load can finish before the first timer tick in a background tab.
+      if(hosted)frame.onload=ping;
+      timeout=setTimeout(()=>{
+        if(nonce===attempt && !ready)pause(unavailable,!automatic);
+      },10000);
+    }catch{
+      if(nonce===attempt)pause(unavailable,!automatic);
+    }
+  }
+  function acknowledge(){
+    if(ready)return;
+    ready=true;loading=false;clearTimeout(timeout);
+    // A new login may be for a different account. Drop the old preview first.
+    if(lastAccount)forgetList();
+    notice=hosted?'':'Finish connecting in the account window. Keep it open while syncing.';
+    if(hosted){frame.hidden=false;el('indexBody').scrollTop=0;}
+    tell(notice);refreshIndex();
   }
   window.addEventListener('message',event=>{
     const msg=event.data;
-    if(!url || event.origin!==url.origin || event.source!==peer || msg?.channelId!==nonce) return;
+    if(!peer || !url || event.origin!==url.origin || event.source!==peer || !msg)return;
+    if(msg.type==='awake' && loading){
+      peer.postMessage({type:'hello',channelId:nonce},url.origin);
+      return;
+    }
+    if(msg.channelId!==nonce)return;
+    if(msg.type==='ready'){acknowledge();return;}
+    if(msg.type==='leaving'){
+      if(!owner && !lastAccount){detach();notice='';tell('');connection();return;}
+      pause(hosted?unavailable:closedMessage,hosted);return;
+    }
     if(msg.type==='disconnected'){
       try{sessionStorage.removeItem('dueldoc-connected');}catch{}
       const account=owner;
-      disconnect();
+      endSession();reconnect=false;notice='';refreshIndex();
       if(msg.signedOut && msg.account===account && account && Array.isArray(msg.revisions)){
         tell('Signed out. Checking device copies…');
         cleanCopies(account,msg.revisions).catch(error=>{tell('Signed out. Check remaining copies. '+error.message);render().catch(report);});
       } else {
-        tell(msg.signedOut?'Signed out. Device copies remain available.':'Device copies remain available offline.');
+        tell(msg.signedOut?'Signed out. Device copies remain available.':msg.locked?'Notebook locked. Device copies remain available.':'');
         render().catch(report);
       }
+      return;
     }
-    if(msg.type==='connected' && msg.account!==owner){
-      disconnect();owner=msg.account;try{sessionStorage.setItem('dueldoc-connected','1');}catch{} frame.hidden=true;connection();tell('');
+    if(msg.type==='connected' && msg.account && msg.account!==owner){
+      acknowledge();endSession();owner=msg.account;lastAccount=owner;
+      try{sessionStorage.setItem('dueldoc-connected','1');}catch{}
+      frame.hidden=true;notice='';reconnect=false;tell('');refreshIndex();
       synchronize().catch(report);
     }
     if(msg.type==='response'){
       const waiting=requests.get(msg.id);if(!waiting)return;
       requests.delete(msg.id);
+      if(msg.status===401){
+        try{sessionStorage.removeItem('dueldoc-connected');}catch{}
+        detach();endSession();reconnect=true;notice='Sign in again to sync. Device notes are available.';
+        tell(notice);refreshIndex();render().catch(report);
+      }
       if(msg.error)waiting.reject(Object.assign(Error(msg.error),{status:msg.status}));else waiting.resolve(msg.data);
     }
   });
@@ -117,22 +239,24 @@
     tell('Signed out. Removed '+removed+' synced device copies. '+(kept?kept+' copies kept for review. ':'')+'Device-only notes and cloud notes are unchanged.');
   }
   async function keepRemote(entry) {
-    const account=owner, full=await call('get',{id:entry.id});
+    const ticket=session, account=owner, full=await call('get',{id:entry.id});
     return navigator.locks.request('dueldoc-select-'+account+'-'+entry.id,async()=>{
-      if(!account || owner!==account) throw Error('Reconnect before downloading this note.');
+      if(ticket!==session || !account || owner!==account) throw Error('Reconnect before downloading this note.');
       const existing=(await library.list()).find(n=>n.account===account && n.remoteId===entry.id);
+      if(ticket!==session)throw Error('Reconnect before downloading this note.');
       if(existing) return existing;
       const id=crypto.randomUUID();
       return library.change(id,()=>({id,account,remoteId:entry.id,title:full.title,body:full.body,rev:full.rev,dirty:false,updated:entry.updated*1000 || Date.now()}));
     });
   }
-  async function syncOne(note,account) {
+  async function syncOne(note,account,ticket) {
     return library.change(note.id,async local=>{
-      if(!local || !account || owner!==account || local.account!==account) return;
+      if(ticket!==session || !local || !account || owner!==account || local.account!==account) return;
       const current=remote.find(x=>x.id===local.remoteId);
       if(!current && local.rev) return {...local,issue:'Deleted in cloud. Your device copy is retained.'};
       if(current && current.rev!==local.rev){
         const latest=await call('get',{id:local.remoteId});
+        if(ticket!==session)return;
         if(!local.dirty || (latest.title===local.title && latest.body===local.body))
           return {...local,title:latest.title,body:latest.body,rev:latest.rev,updated:current.updated*1000 || Date.now(),dirty:false,issue:null};
         return {...local,issue:'Edited on both devices'};
@@ -141,6 +265,7 @@
       if(!local.title.trim() || local.title.length>150 || new TextEncoder().encode(local.body).length>256*1024)
         throw Error('Cloud notes need a title of 1–150 characters and at most 256 KiB of text.');
       const saved=await call('put',{id:local.remoteId,title:local.title,body:local.body,base:local.rev});
+      if(ticket!==session)return;
       return {...local,rev:saved.rev,dirty:false,issue:null};
     });
   }
@@ -153,25 +278,25 @@
     }
     if(!owner) return;
     if(!navigator.onLine){connection();await render();return;}
-    const account=owner;
+    const account=owner,ticket=session;
     syncing=(async()=>{
       await editor.flush();
-      if(owner!==account)return;
+      if(ticket!==session)return;
       const first=await call('list');
-      if(owner!==account)return;
+      if(ticket!==session)return;
       remote=first;
       let changed=false;
       let failures=[];
       for(const local of await library.list()){
-        if(owner!==account)return;
+        if(ticket!==session)return;
         if(local.account!==account) continue;
-        try{const result=await syncOne(local,account);if(result){editor.refresh(result);if(result.rev!==local.rev)changed=true;}}
-        catch(e){failures.push(local.title+' — '+e.message);}
+        try{const result=await syncOne(local,account,ticket);if(ticket!==session)return;if(result){editor.refresh(result);if(result.rev!==local.rev)changed=true;}}
+        catch(e){if(e.status===401)throw e;failures.push(local.title+' — '+e.message);}
       }
-      if(owner!==account)return;
+      if(ticket!==session)return;
       if(changed || failures.length) {
         const fresh=await call('list');
-        if(owner!==account)return;
+        if(ticket!==session)return;
         remote=fresh;
       }
       if(!failures.length) lastSync=Date.now();
@@ -179,16 +304,12 @@
       syncError=failures.join(' · ');
       await render();
     })().catch(async error=>{
-      if(owner===account){
+      if(ticket===session){
         syncError=error.message;
-        if(error.status===401){
-          clearInterval(greeting);peer=null;frame.hidden=true;frame.removeAttribute('src');disconnect();
-          render().catch(report);
-        }
         if(owner)await render();
-        report(error);
+        tell(notice || error.message);
       }
-    }).finally(()=>{syncing=null;connection();});
+    }).finally(()=>{if(ticket===session){syncing=null;connection();}});
     connection();
     return syncing;
   }
@@ -224,7 +345,9 @@
       }
       const detail=document.createElement('small'),status=document.createElement('span');
       status.className=entry.attention?'attention':state==='Synced'?'synced':'';
-      status.textContent=state==='Synced' && (!navigator.onLine || syncError)?'Offline copy':state;
+      const paused=!owner || !navigator.onLine || !!syncError;
+      status.textContent=!local && paused?'Cloud only · last seen':state==='Synced' && paused?'Offline copy':state;
+      if(paused)status.classList.remove('synced');
       detail.append(status);
       if(time)detail.append(' · '+(new Date(time).toDateString()===new Date().toDateString()?clock.format(time):dateFormat.format(time)));
       if(local && editor.snapshot().doc.library===local.id)detail.append(' · Active pane');
@@ -239,8 +362,13 @@
           await render();await synchronize();
         }));
       } else if(!local) {
-        const download=button('Keep & open',()=>open(false));
-        download.disabled=!navigator.onLine;primary.disabled=download.disabled;
+        const download=button(!owner?'Reconnect':'Keep & open',()=>owner?open(false):connect());
+        download.disabled=!navigator.onLine;
+        if(!owner){
+          primary.setAttribute('aria-label','Reconnect to open '+title);
+          primary.onclick=()=>connect();
+        }
+        primary.disabled=download.disabled;
         line.append(download);
       } else line.append(button('Open',()=>open(false)));
       const more=button('•••',()=>{
@@ -248,8 +376,9 @@
         draw();
       });
       more.classList.add('more');more.setAttribute('aria-label','More actions for '+title);
-      more.setAttribute('aria-expanded',String(expanded===key));line.append(more);
-      if(expanded===key){
+      more.setAttribute('aria-expanded',String(expanded===key));
+      if(local || owner)line.append(more);
+      if(expanded===key && (local || owner)){
         const actions=document.createElement('div');actions.className='note-actions';
         if(local?.id!==editor.snapshot().doc.library || !local){
           const beside=button(local?'Open beside':'Keep & open beside',()=>open(true));
@@ -290,7 +419,7 @@
           });
           remove.classList.add('danger');actions.append(remove);
         }
-        if(cloud){
+        if(cloud && owner){
           const del=button('Delete from cloud',async()=>{
             if(!confirm('Delete “'+cloud.title+'” from your cloud notebook? Downloaded device copies will be retained.'))return;
             await call('delete',{id:cloud.id,base:cloud.rev});await synchronize();
@@ -315,14 +444,13 @@
     const ticket=++renderVersion;
     const locals=await library.list();
     if(ticket!==renderVersion)return;
-    entries=index.merge(locals,remote,owner);
+    deviceRows=locals;
     el('btnNotebook').textContent=syncError || locals.some(n=>n.issue)?'Notebook • Review':
       locals.some(n=>n.account && n.dirty)?'Notebook • Pending':'Notebook';
     const doc=editor.snapshot().doc;
     el('keepActive').hidden=!!doc?.library && !doc.writeError;
     el('exportFile').hidden=!doc?.library;
-    connection();
-    if(dialog.open) draw();
+    refreshIndex();
   }
   for(const tab of tabs) tab.onclick=()=>{filter=tab.dataset.filter;expanded='';draw();};
   el('findNote').oninput=()=>{expanded='';draw();};
@@ -330,15 +458,12 @@
   dialog.addEventListener('close',()=>{resetFilters();el('noteList').replaceChildren();tell('');});
   async function show(){
     if(!dialog.open) dialog.showModal();
-    if(syncError)tell(syncError);
+    if(peer?.closed)pause(closedMessage);
+    if(notice || syncError)tell(notice || syncError);
     el('indexBody').scrollTop=0;
     await editor.flush();await render();
-    if(!url && location.protocol!=='file:'){
-      try{const config=await (await fetch('./notebook-url.json')).json();const configured=new URL(config.url);
-        if(configured.protocol==='https:')url=configured;}catch{}
-    }
+    configure();
     if(owner) await synchronize();
-
   }
   el('btnNotebook').onclick=el('btnOpen').onclick=run(show);
   const createDialog=el('newNoteDialog'), titleField=el('newNoteTitle');
@@ -354,7 +479,7 @@
     if(await editor.create(title)){dialog.close();editor.focus();await render();}
   }));
   el('exportFile').onclick=()=>editor.exportFile();
-  el('accountConnect').onclick=connect;
+  el('accountConnect').onclick=()=>connect();
   el('syncNow').onclick=run(synchronize);
   el('keepActive').onclick=run(async()=>{
     const snap=editor.snapshot();
@@ -368,16 +493,24 @@
     if(event.detail?.linked)el('btnNotebook').textContent='Notebook • Pending';
     clearTimeout(editTimer);editTimer=setTimeout(()=>{(owner?synchronize():render()).catch(report);},1800);
   });
-  window.addEventListener('offline',()=>{connection();render().catch(report);});
+  window.addEventListener('offline',()=>{
+    if(filter==='cloud')filter='all';
+    if(loading)pause(unavailable);
+    refreshIndex();render().catch(report);
+  });
   window.addEventListener('online',run(async()=>{
     connection();
-    if(hosted && !peer && sessionStorage.getItem('dueldoc-connected'))connect();
+    if(hosted && !peer && (remembered() || reconnect))connect(true);
     if(owner)await synchronize();
   }));
   window.addEventListener('load',()=>{
     render().catch(report);
-    if(hosted && navigator.onLine && sessionStorage.getItem('dueldoc-connected') && !peer)connect();
+    if(hosted && navigator.onLine && remembered() && !peer)connect(true);
   });
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden && owner)synchronize().catch(report);});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)return;
+    if(peer?.closed){pause(closedMessage);return;}
+    if(owner)synchronize().catch(report);
+  });
   setInterval(()=>{if(owner && !document.hidden)synchronize().catch(report);},45000);
 })();
