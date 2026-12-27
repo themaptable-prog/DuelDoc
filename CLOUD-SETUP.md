@@ -4,31 +4,36 @@
 
 If you can still read the notebook anywhere, keep that window open. Before reloading, signing out, locking, uninstalling or clearing browser storage, use that device to approve a second browser. Save any irreplaceable device copies to files. The app can keep a key for a single tab, and restarting that tab ends that access.
 
-1. On the new device, sign in with the same email. Select **Remember the notebook key on this device** only on a personal device. If the unlock screen already displays a device code, keep it open. Otherwise choose **Request device approval**.
+1. On the new device, sign in with the same email. Select **Trust this personal device and unlock automatically** only on a personal device. If the unlock screen already displays a device code, keep it open. Otherwise choose **Request device approval**.
 2. On the trusted device choose **Notebook → Account & devices → Approve device**. Refresh the list if needed, compare the entire device code and confirm the matching request. Check that the new device can open a cloud note.
 3. Choose **Notebook → Account & devices → Show recovery key** in an unlocked notebook and save the key in your password manager. This option appears when the browser has a shareable key. A key from an early build may only let you read the notes locally. Open and save copies while you have access.
 
 Email verifies who can sign in. Only a trusted device with a shareable key or your recovery key can unlock an existing encrypted notebook on a new device. If both are missing, check other Chrome profiles, older notebook addresses, **Open → Device** on the original editor and previously exported files. The Worker cannot reconstruct the key.
 
-## Publish v2026.12.28.1 from the existing Windows checkout
+## Publish v2026.12.28.2 from the existing Windows checkout
 
-1. Extract the release ZIP into `C:\Layaider\Repositories\DuelDoc` and merge the folders. Keep the private `cloud/wrangler.jsonc` already on this machine. The script uses the existing Worker, D1 database and Gmail grant. The domain `themaptable.com` must be active in that Worker’s Cloudflare account.
-2. Open PowerShell 7 with Node 24. After reviewing the downloaded script, run these commands. Unblocking applies only to this script. The script checks the release, applies any pending D1 migrations, attaches the branded hostname and waits for the release to respond there.
+1. Use PowerShell 7.2 or newer, Node.js 24 or newer with npm, and your existing checkout. Keep the original private `cloud/wrangler.jsonc` and Cloudflare secrets. Review the installer in Downloads before unblocking this file.
 
 ```powershell
-Set-Location C:\Layaider\Repositories\DuelDoc
-Unblock-File -LiteralPath .\Publish-Notebook.ps1
-.\Publish-Notebook.ps1
+$installer = Join-Path $HOME 'Downloads\Install-DuelDoc-v2026.12.28.2.ps1'
+Unblock-File -LiteralPath $installer
+& $installer
 ```
 
-3. Verify that [the version endpoint](https://notebook.themaptable.com/api/version) returns `2026.12.28.1`. Open [the branded notebook](https://notebook.themaptable.com/) and sign in. Test opening an existing note from a second device using the instructions below. The old Worker address also serves the same notebook during the transition.
-4. Once that test passes, sync the Dual Doc release files to GitHub using your usual workflow. From [the Pages editor](https://themaptable-prog.github.io/DuelDoc/), open Notebook and confirm the branded address. In an installed copy, choose **App → Check for updates**, then apply the update.
+2. Accept the proposed folder if it is your Dual Doc project. The installer tests the release and lists any unexpected differences. Use **REPLACE** only after checking those files. **LOCAL** installs just the source. **CLOUD** installs it and checks the existing Cloudflare service. Source backups are in a dated sibling directory. They do not include browser notes.
+3. Use **LOGIN** if Wrangler needs a browser sign-in. Pick the account owning dueldoc-notebook. If the local configuration is missing, **CONFIG** saves a private copy using the verified existing D1 database. A tracked private configuration stops publication. Keep it out of Git. Never replace the identity secret to repair a login.
+4. Review the dry run and pending migrations. **DEPLOY** applies pending migrations and publishes the editor and Worker. The deployment uses the release template with the verified database, preserves the workers.dev setting and keeps remote variables. Check [the version endpoint](https://notebook.themaptable.com/api/version) for `2026.12.28.2` and open [the branded notebook](https://notebook.themaptable.com/) in your existing Chrome profile.
+5. Check an existing saved note before typing **PUSH** to commit and push the public source on main, or press Enter for LayAider. If the script stops after local installation, resolve the reported issue and rerun it. The installed `Publish-Notebook.ps1` is available for subsequent Worker-only publication.
 
-The public repository uses `cloud/wrangler.example.jsonc` as its deployment template. The publishing script removes the private configuration from Git’s index if an older release tracked it. The local file stays on disk. For a new workstation, copy the example to `cloud/wrangler.jsonc`, fill in the existing database ID and sign in with Wrangler. Preserve the Worker’s original IDENTITY_SECRET to keep accounts linked to their notes.
+## Editor shortcuts
+
+Open the movable menu and select **Edge** for one full page, **Split** for two resizable documents, **Thread** for replies under individual paragraphs, or **Workspace** for the file toolbar. Use **Reply to a message** to start a pair of device notes. Use **Compare notes** for existing documents. **Appearance and app settings** contains themes, fonts, offline updates and the movable menu switch. The bottom handle restores hidden controls. Styling inserts plain-text Markdown and offers a preview.
+
+Open **Notebook** to find a device copy, choose what to sync or sign in. Use the branded site for the integrated account panel. Chrome stores the Pages editor and the branded editor separately. Keep a copy of any drafts on the old site.
 
 ## Connection and cache recovery
 
-- On the branded site, choose **App → Refresh app files** or open [the repair page](https://notebook.themaptable.com/repair) in the same Chrome profile after publishing this release. Click **Refresh app files** and wait for the version confirmation. Then reopen the editor. This refreshes Dual Doc’s offline files without removing cookies, device copies or saved keys. It cannot bring back data already erased.
+- On the branded site, choose **Appearance and app settings → Refresh app files** or open [the repair page](https://notebook.themaptable.com/repair) in the same Chrome profile after publishing this release. Click **Refresh app files** and wait for the version confirmation. Then reopen the editor. This refreshes Dual Doc’s offline files without removing cookies, device copies or saved keys. It cannot bring back data already erased.
 - If the version endpoint also fails with a hostname error, try a different network and retry once the hostname resolves. Repair needs an online connection. Keep the installation and site data in place.
 - A pending request lasts ten minutes. The requesting browser can resume after a reload when IndexedDB is available. The matching temporary key stays on that browser. If storage is blocked, keep the tab open. Return to the original requesting browser after approval. The browser that reads the email may be a different device.
 - If you lose the connection while opening the email, reconnect and choose **Retry connection** if needed. Approve only after comparing the codes. If you refreshed the email approval page, reopen the original link. It is single-use. If the link was already approved, return to the requesting device before starting another request.
@@ -36,7 +41,7 @@ The public repository uses `cloud/wrangler.example.jsonc` as its deployment temp
 
 ## Reopening the notebook
 
-- Update from **App → Check for updates → Restart to update**. If the restart button is already there, use it directly. Keep your existing installation and browser site data.
+- Update from **Appearance and app settings → Check for updates → Restart to update**. If the restart button is already there, use it directly. Keep your existing installation and browser site data.
 - On **notebook.themaptable.com**, the editor checks the current session on launch. With a valid login and a remembered, verified key, it opens the cloud connection directly. Account controls remain under **Account & devices**. If you see **Unlock notebook**, approve from a trusted device or use your recovery key. Choose **Remember the key on this device** only on a personal browser. A signed-out or expired session requires email approval.
 - On **GitHub Pages**, connect once after the upgrade. The first **Notebook** click after a subsequent restart will request the separate account window. Choose **Connect this editor**, then **Return to editor** and leave that window open for live sync. If Chrome blocks the window, allow pop-ups for the editor and retry. **Open** always lets you browse device copies without launching that window.
 - A title marked **Cloud only · last seen** is a temporary in-memory preview. Selecting it queues that note while reconnecting. It opens in the original pane after approval for the same account. Closing the index cancels the selection. Lock, sign-out and account changes clear previews. Previews expire after five minutes.
@@ -53,7 +58,7 @@ Dual Doc keeps its current install IDs. On GitHub Pages the ID, launch path and 
 Older Pages releases of Dual Doc and Queuevid both used the shared site root for their Chrome ID. If you use both apps, apply the separate Queuevid patch to the Queuevid repository only. It changes Queuevid’s ID to `/Queuevid/`. Publish each repository separately. A Cloudflare deploy only updates the branded notebook.
 
 1. Back up important notes, the recovery key and any irreplaceable local media before changing an installed shortcut. Do not clear browser site data.
-2. After the Pages releases are live, open [Dual Doc](https://themaptable-prog.github.io/DuelDoc/) and [Queuevid](https://themaptable-prog.github.io/Queuevid/) in regular Chrome tabs. In Dual Doc choose **App → Check for updates**. Restart when ready. In Queuevid check for its own update and reopen it.
+2. After the Pages releases are live, open [Dual Doc](https://themaptable-prog.github.io/DuelDoc/) and [Queuevid](https://themaptable-prog.github.io/Queuevid/) in regular Chrome tabs. In Dual Doc choose **Appearance and app settings → Check for updates**. Restart when ready. In Queuevid check for its own update and reopen it.
 3. If Chrome shows another app’s name, cancel the prompt. To inspect an old shortcut in desktop Chrome, search for the app name in `chrome://web-app-internals`. A manifest ID equal to `https://themaptable-prog.github.io/` is the legacy registration. The launch URL identifies which app that shortcut opened.
 4. Install the new app from its own tab if Chrome offers it. Verify both shortcuts open the expected app. Only if the legacy shortcut blocks the new installation, remove that identified shortcut from `chrome://apps` and leave the option to delete site data unchecked. If you cannot identify the shortcut or preserve the data, stop before removing anything. Keep working installations and the branded notebook in place.
 5. In Dual Doc, **App** shows the install and update address. Confirm each app launches and can reopen a downloaded item offline.
@@ -79,7 +84,7 @@ The original two-pane editor runs on both hosts. Each address has its own device
 
 ## Open an existing notebook on another device
 
-1. Open Notebook in the editor and start sign-in on the new device. Leave the requesting tab open. Select **Remember the notebook key on this device** if this is a personal browser you want to use for future approvals.
+1. Open Notebook in the editor and start sign-in on the new device. Leave the requesting tab open. Select **Trust this personal device and unlock automatically** if this is a personal browser you want to use for future approvals.
 2. Open the email anywhere. If the approving browser already remembers this notebook on the same hostname, compare both codes and choose **Sign in and unlock**. The requesting device opens the notebook automatically.
 3. If the email offers **Approve sign-in**, compare the sign-in code and approve. Then open your notebook in an already unlocked browser, choose **Notebook → Account & devices → Approve device**, and select and confirm the code displayed on the new device. This also works from the old Worker address when moving to the branded one. If no device code appears or it expires, choose **Request device approval** to get a fresh code.
 

@@ -5,7 +5,7 @@ await mkdir(site,{recursive:true});
 await cp(new URL('public/',here),site,{recursive:true});
 await cp(new URL('public/index.html',here),new URL('account.html',site));
 const root=new URL('../',here);
-const files=['history.js','note-index.js','device-notes.js','floating.js','notebook-launch.js','offline.js','sw.js',
+const files=['studio.css','studio.js','history.js','note-index.js','device-notes.js','floating.js','notebook-launch.js','offline.js','sw.js',
   'icon-192.png','icon-512.png','notebook-url.json'];
 for(const name of files) await cp(new URL(name,root),new URL(name,site));
 // The dedicated hostname previously installed with the origin root as its identity.
@@ -22,4 +22,4 @@ await writeFile(new URL('index.html',site),html.replace(inline[0],'<script src="
 // Only the Worker needs an external copy of the inline editor script under its CSP.
 // Only public scripts go into the offline shell. Session and note API responses stay network-only.
 const sw=await readFile(new URL('sw.js',site),'utf8');
-await writeFile(new URL('sw.js',site),sw.replace("'index.html',","'index.html', 'editor.js', 'vault-client.js', 'keys.js', 'transfer.js', 'common.js', 'session.js', 'notebook.js', 'notebook.css', 'approve.js', 'account.html', 'approve.html',"));
+await writeFile(new URL('sw.js',site),sw.replace("'index.html',","'index.html', 'editor.js', 'vault-client.js', 'keys.js', 'transfer.js', 'common.js', 'session.js', 'provision.js', 'notebook.js', 'notebook.css', 'approve.js', 'account.html', 'approve.html',"));

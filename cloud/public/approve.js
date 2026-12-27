@@ -31,7 +31,7 @@ async function readLink(){
     offer=state;
     el('devicePrint').textContent='Device code · '+print;el('devicePrint').hidden=false;
     el('status').textContent='Compare both codes on the requesting device. Sign in and unlock shares your notebook key with that device.';
-    el('share').hidden=false;
+    el('share').hidden=false;el('approve').classList.remove('primary');
   }catch(e){
     if(current!==token)return;
     el('status').textContent=e.message;

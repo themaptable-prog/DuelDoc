@@ -1,16 +1,16 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Notebook · DuelDoc</title><link rel="stylesheet" href="/notebook.css"><script type="module" src="/notebook.js"></script></head>
 <body><main>
-<header><h1>DuelDoc Notebook</h1><div class="actions"><button id="backup" hidden>Show recovery key</button><button id="devices" hidden>Approve device</button><button id="lock" hidden>Lock</button><button id="logout" hidden>Sign out</button></div></header>
-<section id="login" hidden><h2>Sign in or create an account</h2><form id="emailForm"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required maxlength="254"><p>Open the email on any device to approve sign-in here.</p><button class="primary">Send sign-in link</button></form></section>
-<section id="pending" hidden><h2>Check your email</h2><p>Open the link on any device. Approve only if the code matches this screen.</p><output class="code" id="code"></output><p id="pendingPrint" class="device-code" hidden></p><p>This browser will sign in automatically. The link lasts 10 minutes.</p><label><input type="checkbox" id="rememberPending"> Remember the notebook key on this device</label><button id="cancel">Cancel request</button></section>
+<header><h1>Dual Doc</h1><div class="actions"><button id="backup" hidden>Show recovery key</button><button id="devices" hidden>Approve device</button><button id="lock" hidden>Lock</button><button id="logout" hidden>Sign out</button></div></header>
+<section id="login" hidden><h2>Sign in or create an account</h2><form id="emailForm"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required maxlength="254"><p>Open the email on any device to approve sign-in here.</p><label><input type="checkbox" id="trustLogin"> Trust this personal device and unlock automatically</label><p>New notebook keys can be stored here. Save a recovery copy before clearing this browser or losing access to this device.</p><button class="primary">Send sign-in link</button></form></section>
+<section id="pending" hidden><h2>Check your email</h2><p>Open the link on any device. Approve only if the code matches this screen.</p><output class="code" id="code"></output><p id="pendingPrint" class="device-code" hidden></p><p>This browser will sign in automatically. The link lasts 10 minutes.</p><label><input type="checkbox" id="rememberPending"> Trust this personal device for automatic unlock</label><button id="cancel">Cancel request</button></section>
 <section id="unlock" hidden><h2 id="keyTitle">Unlock notebook</h2><div id="pairPanel" hidden><p>Email sign-in is complete. To unlock without typing a key, use an unlocked notebook on another device.</p>
 <button id="startPair" class="primary">Request device approval</button>
 <div id="waiting" hidden><p>On your trusted device, choose <strong>Notebook → Account &amp; devices → Approve device</strong> and compare this device code.</p><output id="pairPrint" class="device-code"></output><p id="pairStatus" role="status"></p><button id="cancelPair">Cancel device request</button></div>
-</div><form id="keyForm">
+</div><div id="quickCreate" hidden><p>On a personal device you can store the key here automatically. Keep a recovery copy before clearing this browser.</p><button class="primary" id="trustCreate">Trust this device and create notebook</button></div><details id="manualSetup"><summary>Use a recovery key</summary><form id="keyForm">
 <p id="keyHint"></p><div id="newKey" hidden><label for="generated">Your recovery key</label><input class="key" id="generated" readonly><div class="actions"><button type="button" id="copyKey">Copy key</button></div><label><input type="checkbox" id="backedUp"> I have saved my key somewhere I can access from another device.</label></div>
 <div id="existingKey"><label for="keyInput">Recovery key</label><input class="key" id="keyInput" type="password" autocomplete="off" spellcheck="false"></div>
 <label><input type="checkbox" id="remember"> Remember the key on this device</label>
-<div class="actions"><button class="primary" id="keySubmit">Unlock</button></div></form></section>
+<div class="actions"><button class="primary" id="keySubmit">Unlock</button></div></form></details></section>
 <dialog id="backupDialog" aria-labelledby="backupTitle">
 <h2 id="backupTitle">Your recovery key</h2>
 <p>Anyone with this key and account access can read your notes. Save it privately in a password manager. It hides in one minute or when you switch tabs.</p>
@@ -22,7 +22,7 @@
 <dialog id="signOutOptions" aria-labelledby="leaveTitle">
 <form method="dialog">
 <h2 id="leaveTitle">Sign out of this notebook?</h2>
-<p>The remembered key will be forgotten. Keep your recovery key or another trusted device available.</p>
+<p>Signing out forgets this device’s key. Keep your recovery key or another trusted device available.</p>
 <p>Device copies stay readable after sign-out.</p>
 <div id="removeChoice">
 <label><input type="checkbox" id="removeSynced"> Remove fully synced copies from this editor</label>
@@ -31,9 +31,9 @@
 <div class="actions"><button value="cancel" autofocus>Cancel</button><button value="signout" class="primary">Sign out</button></div>
 </form>
 </dialog>
-<section id="workspace" hidden><h2>Connect to the editor</h2>
+<section id="workspace" hidden><h2>Account and devices</h2>
 <p id="connectionHint">Waiting for the editor connection…</p><button id="connectEditor" class="primary" disabled>Connect this editor</button>
 <button type="button" id="returnEditor" class="primary" hidden>Return to editor</button>
-<a id="openEditor" href="/" class="button" target="_top">Open DuelDoc</a></section>
+<a id="openEditor" href="/" class="button" target="_top">Open Dual Doc</a></section>
 <p id="status" role="status" aria-live="polite">Connecting…</p><button id="retry" hidden>Retry connection</button>
 </main></body></html>

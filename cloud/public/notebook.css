@@ -23,3 +23,12 @@ dialog {background:var(--panel);color:var(--ink);max-width:min(30rem,92vw);borde
 dialog::backdrop {background:#0009}
 #deviceList button {display:block;margin:.6rem 0}
 #pairPanel {border-bottom:1px solid var(--line);padding-bottom:.7rem}
+:root{color-scheme:dark;--bg:#16171d;--panel:#22232c;--line:#3e3f4c;--ink:#eeeef5;--muted:#bebecd;--accent:#beabff;--on:#18151e}
+:root[data-palette=mint]{--accent:#87e2c8;--bg:#121a1b;--panel:#1c2628}
+:root[data-palette=ember]{--accent:#ffb484;--bg:#1b1918;--panel:#262220}
+:root[data-palette=slate]{--accent:#94c2ff;--bg:#10151f;--panel:#1a2331}
+:root[data-light=true]{color-scheme:light;--bg:#f8f8fc;--panel:#fff;--ink:#24242c;--line:#dadbe5;--muted:#56586a;--accent:#6645b4;--on:#fff}
+:root[data-light=true][data-palette=mint]{--accent:#176a56}
+:root[data-light=true][data-palette=ember]{--accent:#9d4927}
+:root[data-light=true][data-palette=slate]{--accent:#27589d}
+main{padding:16px;width:min(42rem,100%)}header{margin-bottom:12px}h1{font-size:1.25rem}h2{font-size:1.15rem}p,label{font-size:.94rem}button,a.button,input{border-radius:10px}dialog{border-radius:18px}summary{color:var(--accent);cursor:pointer}details{margin-top:1rem}button.primary{font-weight:630}

@@ -1,52 +1,160 @@
-# Run with PowerShell 7 from the extracted repository.
-$ErrorActionPreference = 'Stop'
-Push-Location (Join-Path $PSScriptRoot 'cloud')
+#requires -Version 7.2
+# Standalone publisher for an existing Dual Doc Worker. The release installer runs this in its isolated source folder.
+[CmdletBinding()]
+param([string]$SettingsFile = (Join-Path $PSScriptRoot 'cloud/wrangler.jsonc'),[switch]$Checked)
+$ErrorActionPreference='Stop'
+$PSNativeCommandUseErrorActionPreference=$false
+$version='2026.12.28.2'
+$name='dueldoc-notebook'
+$hostnameDD='notebook.themaptable.com'
+$script:phaseDD='Cloudflare preflight'
+function Confirm-DDAction([string]$Word,[string]$Description) {
+    Write-Host $Description -ForegroundColor Yellow
+    if ((Read-Host "Type $Word to continue, or press Enter to stop").Trim() -cne $Word) {throw 'Stopped by choice.'}
+}
+function Get-DDContent($Response) {
+    if ($Response.Content -is [byte[]]) {return [Text.Encoding]::UTF8.GetString($Response.Content)}
+    return [string]$Response.Content
+}
+function Invoke-DDWrangler([string[]]$Arguments, [switch]$AsJson) {
+    $base=@('--yes','wrangler@4.177.0')
+    if ($AsJson) {
+        $out = & $script:ddNpx @base @Arguments
+        if ($LASTEXITCODE -ne 0) {throw "Wrangler failed during $script:phaseDD (exit $LASTEXITCODE)."}
+        try { return (($out -join [Environment]::NewLine) | ConvertFrom-Json -AsHashtable -Depth 60) }
+        catch {throw "Expected JSON from Wrangler during $script:phaseDD. Raw output withheld to protect account information."}
+    } else {
+        & $script:ddNpx @base @Arguments | Out-Host
+        if ($LASTEXITCODE -ne 0) {throw "Wrangler failed during $script:phaseDD (exit $LASTEXITCODE)."}
+    }
+}
+$oldAccount=$env:CLOUDFLARE_ACCOUNT_ID
+$oldMetrics=$env:WRANGLER_SEND_METRICS
+$oldCI=$env:CI
+$oldBanner=$env:WRANGLER_HIDE_BANNER
+$deployed=$false
+$privatePath=[IO.Path]::GetFullPath($SettingsFile)
+$work=Join-Path ([IO.Path]::GetTempPath()) ('dd-deploy-'+[guid]::NewGuid().ToString('N'))
+$newConfig=!(Test-Path -LiteralPath $privatePath)
+Push-Location -LiteralPath (Join-Path $PSScriptRoot 'cloud')
 try {
-    if (!(Test-Path wrangler.jsonc)) { throw 'Restore your existing private cloud/wrangler.jsonc from your deployment checkout.' }
-    $config = Get-Content wrangler.jsonc -Raw | ConvertFrom-Json -AsHashtable
-    $binding = @($config.d1_databases | Where-Object { $_.binding -ceq 'DB' })
-    if ($config.name -ne 'dueldoc-notebook' -or $binding.Count -ne 1 -or
-        $binding[0].database_name -ne 'dueldoc-notebook' -or !($binding[0].database_id -as [guid])) {
-        throw 'Expected the existing dueldoc-notebook Worker and its configured DB binding.'
+    $env:WRANGLER_SEND_METRICS='false'
+    $env:WRANGLER_HIDE_BANNER='true'
+    $script:ddNpx=(Get-Command $(if ($IsWindows) {'npx.cmd'} else {'npx'}) -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    if (!$Checked) {
+        $tests=@(Get-ChildItem 'test/*.test.mjs' -File | ForEach-Object FullName)
+        & node --test @tests
+        if ($LASTEXITCODE -ne 0) {throw 'Release checks failed.'}
     }
-    git ls-files --error-unmatch -- wrangler.jsonc *> $null
-    if ($LASTEXITCODE -eq 0) {
-        git rm --cached -- wrangler.jsonc
-        if ($LASTEXITCODE -ne 0) { throw 'Could not remove private Wrangler settings from the Git index.' }
+    $cfg=Get-Content -Raw -LiteralPath 'wrangler.example.jsonc' | ConvertFrom-Json -AsHashtable
+    $dbID=$null
+    if (!$newConfig) {
+        try {$existing=Get-Content -LiteralPath $privatePath -Raw | ConvertFrom-Json -AsHashtable -Depth 80}
+        catch {throw 'Cannot read cloud/wrangler.jsonc. Check its JSON syntax locally. Never paste credentials into chat.'}
+        $db=@($existing.d1_databases | Where-Object { $_.binding -ceq 'DB' })
+        if ($existing.name -cne $name -or $db.Count -ne 1 -or $db[0].database_name -cne $name) {throw 'This configuration does not match the dueldoc-notebook Worker and its DB binding. No cloud changes made.'}
+        $dbID=$db[0].database_id
+        if (!($dbID -as [guid])) {throw 'Your existing DB binding has no valid database_id. Restore the existing D1 UUID in cloud/wrangler.jsonc.'}
+        if ($existing.account_id) {$env:CLOUDFLARE_ACCOUNT_ID=$existing.account_id}
+        if ($existing.d1_databases.Count -ne 1 -or $existing.env -or $existing.kv_namespaces -or $existing.r2_buckets -or $existing.durable_objects -or $existing.services) {throw 'Extra Worker resources detected. Review these deployment settings before replacing this Worker.'}
+        foreach ($r in @($existing.routes)+@($existing.route)) {
+            if ($null -ne $r -and $r -ne $hostnameDD -and $r.pattern -ne $hostnameDD) {throw 'Additional Worker routes found. Stopping to protect them.'}
+        }
+        if ($existing.ContainsKey('workers_dev')) {$cfg.workers_dev=[bool]$existing.workers_dev}
     }
-    git check-ignore --quiet -- wrangler.jsonc
-    if ($LASTEXITCODE -ne 0) { throw 'The private Wrangler configuration must be ignored before syncing this checkout.' }
-    node --test test/notebook.test.mjs test/gmail.test.mjs test/pwa.test.mjs test/index.test.mjs test/connection.test.mjs test/resume.test.mjs
-    if ($LASTEXITCODE -ne 0) { throw 'Local release checks failed.' }
-    $hostName = 'notebook.themaptable.com'
-    $routes = @($config.routes | Where-Object { $null -ne $_ })
-    if ($config.route) { $routes += $config.route; $config.Remove('route') }
-    $matching = @($routes | Where-Object { $_.pattern -eq $hostName -or $_ -eq $hostName })
-    if ($matching.Count -eq 0) { $routes += @{pattern=$hostName; custom_domain=$true} }
-    elseif ($matching.Count -ne 1 -or !$matching[0].custom_domain) { throw 'Review the existing route for notebook.themaptable.com before continuing.' }
-    $config.routes = $routes
-    $config.workers_dev = $true
-    $config.assets.directory = './.site'
-    if (!$config.build) { $config.build = @{command='node prepare-editor.mjs'} }
-    node prepare-editor.mjs
-    if ($LASTEXITCODE -ne 0) { throw 'Could not assemble the original editor for the branded address.' }
-    $config | ConvertTo-Json -Depth 100 | Set-Content -Encoding utf8 wrangler.jsonc
-    npx --yes wrangler@4 d1 migrations apply DB --remote
-    if ($LASTEXITCODE -ne 0) { throw 'Cloudflare did not apply the device-transfer migration.' }
-    npx --yes wrangler@4 deploy
-    if ($LASTEXITCODE -ne 0) { throw 'Cloudflare deployment failed. Check the active zone and Wrangler account.' }
-    $lastCheck = ''
-    for ($attempt=0; $attempt -lt 24; $attempt++) {
+    Write-Host 'Checking Wrangler and Cloudflare access. npm may download Wrangler 4.177.0.'
+    Write-Host 'If your browser asks to connect Wrangler, choose the Cloudflare account that owns the existing Worker. Do not enter Gmail app credentials.'
+    $script:phaseDD='Cloudflare authentication'
+    try {$userInfo=Invoke-DDWrangler @('whoami','--json') -AsJson} catch {$userInfo=$null}
+    if (!$userInfo.loggedIn) {
+        Confirm-DDAction LOGIN 'Cloudflare login is required. Allow Wrangler access in the browser using the account that owns the Worker. Enter no password here. Gmail is separate.'
+        Invoke-DDWrangler @('login')
+        $userInfo=Invoke-DDWrangler @('whoami','--json') -AsJson
+    }
+    if (!$userInfo.loggedIn) {throw 'Wrangler did not confirm login.'}
+    $accounts=@($userInfo.accounts | Where-Object {$_.id})
+    if (!$env:CLOUDFLARE_ACCOUNT_ID -and $accounts.Count -gt 1) {
+        for ($j=0;$j -lt $accounts.Count;$j++) {Write-Host ("{0}. {1}" -f ($j+1),$accounts[$j].name)}
+        $pick=Read-Host 'Type the number of the Cloudflare account owning dueldoc-notebook. This selects the deployment target for this run only'
+        if ($pick -notmatch '^[1-9][0-9]*$' -or [int]$pick -gt $accounts.Count) {throw 'No valid account selected.'}
+        $env:CLOUDFLARE_ACCOUNT_ID=$accounts[[int]$pick-1].id
+    }
+    if (!$env:CLOUDFLARE_ACCOUNT_ID -and $accounts.Count -eq 1) {$env:CLOUDFLARE_ACCOUNT_ID=$accounts[0].id}
+    if (!$env:CLOUDFLARE_ACCOUNT_ID) {throw 'No Cloudflare account was available.'}
+    $target=@($accounts | Where-Object id -eq $env:CLOUDFLARE_ACCOUNT_ID)
+    if (!$target.Count -and $accounts.Count) {throw 'Cloudflare login does not include the configured account.'}
+    if ($target.Count) {Write-Host "Selected Cloudflare account for this run only: $($target[0].name)"}
+    $script:phaseDD='checking the existing remote D1 database'
+    $info=Invoke-DDWrangler @('d1','info',$name,'--json') -AsJson
+    if ($info.name -cne $name -or !($info.uuid -as [guid]) -or ($dbID -and $dbID -ne $info.uuid)) {
+        throw 'D1 verification failed. Check your Cloudflare account and restore the original database binding. No replacement database was created.'
+    }
+    $cfg.d1_databases[0].database_id=$info.uuid
+    Write-Host 'Existing D1 database verified. No new database or account identity will be created.'
+    $script:phaseDD='checking the existing Worker secret names'
+    $secretNames=@(Invoke-DDWrangler @('secret','list','--name',$name,'--format','json') -AsJson | ForEach-Object {$_.name})
+    foreach ($key in 'IDENTITY_SECRET','GMAIL_SENDER_OAUTH') {
+        if ($secretNames -cnotcontains $key) {throw "Missing $key. Check the selected Worker. Restore the existing secret using Cloudflare before retrying. Never generate a new identity secret for existing users."}
+    }
+    Write-Host 'The identity and Gmail bindings are present. Secret values are never requested.'
+    if ($newConfig) {
+        Confirm-DDAction CONFIG 'cloud/wrangler.jsonc is missing. Create a private ignored file using the verified existing D1 database and the project template. This does not create any Cloudflare resources.'
+        [IO.File]::WriteAllText($privatePath,($cfg|ConvertTo-Json -Depth 50))
+    }
+    $script:phaseDD='preparing the isolated Worker deployment'
+    [void][IO.Directory]::CreateDirectory($work)
+    # Only ship reviewed application assets. Never upload additional local files.
+    foreach($item in @('worker.mjs','gmail.mjs','migrations','public','prepare-editor.mjs')) {
+        Copy-Item -LiteralPath $item -Destination $work -Recurse
+    }
+    & node prepare-editor.mjs
+    if ($LASTEXITCODE -ne 0) {throw 'Worker asset preparation failed.'}
+    Copy-Item -LiteralPath '.site' -Destination $work -Recurse -Force
+    [void]$cfg.Remove('build')
+    [IO.File]::WriteAllText((Join-Path $work 'wrangler.jsonc'),($cfg|ConvertTo-Json -Depth 50))
+    Push-Location -LiteralPath $work
+    try {
+        $script:phaseDD='Wrangler dry run'
+        Invoke-DDWrangler @('deploy','--dry-run','--no-autoconfig','--keep-vars')
+        $script:phaseDD='listing pending migrations'
+        Write-Host 'Wrangler will check the migration ledger. Only the DEPLOY step applies pending migrations.'
+        Invoke-DDWrangler @('d1','migrations','list','DB','--remote')
+        Write-Host "Worker $name   Domain $hostnameDD   Version $version" -ForegroundColor Cyan
+        Confirm-DDAction DEPLOY 'Apply any pending bundled D1 migrations and publish the Worker and editor. Existing notes and secrets are retained. Back up important notes and confirm you have a trusted device or recovery key first.'
+        $env:CI='true'
+        $script:phaseDD='applying pending D1 migrations'
+        Invoke-DDWrangler @('d1','migrations','apply','DB','--remote','--force')
+        $script:phaseDD='deploying the Worker'
+        Invoke-DDWrangler @('deploy','--no-autoconfig','--keep-vars')
+        $deployed=$true
+    } finally {Pop-Location}
+    $script:phaseDD='verifying the branded site'
+    $site="https://$hostnameDD"
+    for ($attempt=1;$attempt -le 12;$attempt++) {
         try {
-            $version = Invoke-RestMethod "https://$hostName/api/version" -TimeoutSec 6
-            if ($version.release -eq '2026.12.28.1') {
-                Write-Host "Notebook release verified at https://$hostName/. Sync the public release files to GitHub Pages."
+            $stamp=[guid]::NewGuid().ToString('N')
+            $v=Invoke-RestMethod -Uri "$site/api/version?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
+            if ($v.release -ne $version) {throw 'Previous release still active.'}
+            $page=Invoke-WebRequest -Uri "$site/?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
+            $worker=Invoke-WebRequest -Uri "$site/sw.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
+            $js=Invoke-WebRequest -Uri "$site/studio.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
+            if ((Get-DDContent $page) -like "*Dual Doc v$version*" -and (Get-DDContent $worker) -like "*$version*" -and (Get-DDContent $js) -like '*function mountStudio*') {
+                Write-Host "Verified $site/   v$version   Editor, Worker and offline release agree." -ForegroundColor Green
                 return
             }
-            $lastCheck = "The hostname returned release $($version.release)."
-        } catch { $lastCheck = $_.Exception.Message }
-        Start-Sleep 5
+        }catch{}
+        Write-Host "Waiting for DNS and release propagation. Check $attempt of 12."
+        if ($attempt -lt 12) {Start-Sleep -Seconds 5}
     }
-    throw "Worker deployed. This PC could not verify the release: $lastCheck Open https://$hostName/api/version in Chrome. Expected 2026.12.28.1."
+    throw "The upload completed but verification is pending. Check $site/api/version from another network. Expect $version. Keep browser storage intact."
+} catch {
+    Write-Warning "Stage: $script:phaseDD. Deployment returned success: $deployed."
+    throw "Cloudflare step: $script:phaseDD. Deployment command succeeded: $deployed. $($_.Exception.Message)"
+} finally {
+    Pop-Location
+    $env:CLOUDFLARE_ACCOUNT_ID=$oldAccount
+    $env:WRANGLER_SEND_METRICS=$oldMetrics
+    $env:CI=$oldCI
+    $env:WRANGLER_HIDE_BANNER=$oldBanner
+    if ([IO.Directory]::Exists($work)) {[IO.Directory]::Delete($work,$true)}
 }
-finally { Pop-Location }

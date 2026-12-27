@@ -33,15 +33,17 @@ globalThis.noteIndex = (() => {
 
   const filters = {
     all: () => true,
+    trash: entry => !!entry.local?.trashed,
+    pinned: entry => !!entry.local?.pinned,
     device: entry => !!entry.local,
     cloud: entry => !!entry.remote,
     review: entry => entry.attention
   };
   function select(entries, filter, query, order) {
     const words = query.trim().toLocaleLowerCase().split(/\s+/);
-    return entries.filter(filters[filter]).filter(entry => {
+    return entries.filter(entry=>!entry.local?.trashed || filter==='trash' || filter==='review').filter(filters[filter]).filter(entry => {
       if (!words[0]) return true;
-      const content = [entry.title,entry.remote?.title,entry.local?.body].join('\n').toLocaleLowerCase();
+      const content = [entry.title,entry.remote?.title,entry.local?.body,entry.local?.collection].join('\n').toLocaleLowerCase();
       return words.every(word => content.includes(word));
     }).sort((a,b) => Number(!!b.local?.pinned) - Number(!!a.local?.pinned) ||
       (order === 'recent' && b.time - a.time) || a.title.localeCompare(b.title, undefined, {numeric:true}));

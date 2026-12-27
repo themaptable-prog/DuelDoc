@@ -120,7 +120,7 @@ test('Dual Doc verifies both the installed app and the waiting worker before off
   const manifestURL=scope+'manifest.webmanifest';
   const source=await readFile(new URL('../../offline.js',import.meta.url),'utf8');
   const manifest=JSON.parse(await readFile(new URL(deployments[0].file,import.meta.url),'utf8'));
-  const identity={app:'dueldoc',scope,appId:scope,release:'2026.12.28.2'};
+  const identity={app:'dueldoc',scope,appId:scope,release:'2026.12.28.3'};
   const wait=()=>new Promise(r=>setImmediate(r));
   async function harness({id=scope,url=manifestURL,info=identity,worker=scope,actual=manifest}={}){
     const controls={},sent=[];

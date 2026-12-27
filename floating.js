@@ -1,5 +1,6 @@
 (() => {
-  const button = document.getElementById('btnToggleMenus');
+  const button = document.getElementById('dock');
+  const handle = document.getElementById('btnToggleMenus');
   const checkbox = document.getElementById('showFloat');
   const dialog = document.getElementById('appOptions');
   const bottom = document.getElementById('bottomBar');
@@ -44,16 +45,6 @@
     try { localStorage.setItem(key, JSON.stringify({ ...anchor, visible: checkbox.checked })); } catch {}
   }
   function stop() { cancelAnimationFrame(frame); frame = 0; }
-  function toolbars(hidden) {
-    top.inert = bottom.inert = hidden;
-    document.body.classList.toggle('top-hidden', hidden);
-    document.body.classList.toggle('bottom-hidden', hidden);
-    button.setAttribute('aria-pressed', String(hidden));
-    const label = hidden ? 'Show toolbars' : 'Hide toolbars';
-    button.setAttribute('aria-label', label);
-    button.title = label + ' · Drag to move';
-    layout();
-  }
   function glide(vx, vy) {
     let last = performance.now();
     function tick(now) {
@@ -70,13 +61,13 @@
     }
     frame = requestAnimationFrame(tick);
   }
-  button.addEventListener('pointerdown', event => {
+  handle.addEventListener('pointerdown', event => {
     if (drag || !event.isPrimary || event.button !== 0) return;
     if (frame) { stop(); storePosition(true); }
     suppressClick = false;
     drag = { id: event.pointerId, sx: event.clientX, sy: event.clientY,
       ox: x, oy: y, moved: false, samples: [[event.timeStamp, event.clientX, event.clientY]] };
-    button.setPointerCapture(event.pointerId);
+    handle.setPointerCapture(event.pointerId);
   });
   function track(event) {
     if (drag?.id !== event.pointerId) return;
@@ -87,7 +78,7 @@
     drag.samples = drag.samples.filter(([t]) => event.timeStamp - t <= 100);
     drag.samples.push([event.timeStamp, event.clientX, event.clientY]);
   }
-  button.addEventListener('pointermove', track);
+  handle.addEventListener('pointermove', track);
   function finish(event) {
     if (drag?.id !== event.pointerId) return;
     const released = event.type === 'pointerup';
@@ -103,15 +94,15 @@
     const vy = clamp((event.clientY - py) / dt, -3, 3);
     if (Math.hypot(vx, vy) > .12) glide(vx, vy);
   }
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, finish);
-  button.addEventListener('click', event => {
-    if (!suppressClick || event.detail === 0) toolbars(!top.inert);
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) handle.addEventListener(type, finish);
+  handle.addEventListener('click', event => {
+    if (!suppressClick || event.detail === 0) window.dispatchEvent(new Event('dueldoc-menu'));
     suppressClick = false;
   });
   document.getElementById('btnOptions').onclick = () => dialog.showModal();
   checkbox.onchange = () => {
     if (frame) { stop(); storePosition(true); }
-    toolbars(false);
+
     button.hidden = !checkbox.checked;
     layout();
     storePosition(false);
@@ -121,5 +112,6 @@
   viewport?.addEventListener('resize', layout);
   viewport?.addEventListener('scroll', layout);
   new ResizeObserver(layout).observe(bottom);
+  window.addEventListener('dueldoc-layout', layout);
   layout();
 })();

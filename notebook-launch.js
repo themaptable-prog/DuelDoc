@@ -121,6 +121,15 @@
     entries=index.merge(visible,remote,account);
     connection();
     if(dialog.open)draw();
+    const recent=el('recent');recent.replaceChildren();
+    for(const row of index.select(entries,'device','','recent')){
+      const b=button((row.local.pinned?'★ ':'')+row.title,async()=>{
+        if(await editor.open(row.local))editor.focus();
+      });
+      const detail=document.createElement('small');
+      detail.textContent=(row.local.collection?row.local.collection+' · ':'')+row.state;
+      b.append(detail);recent.append(b);
+    }
   }
   function forgetList(){
     clearTimeout(expiry);
@@ -295,6 +304,9 @@
     if(msg.type==='connected' && msg.account && msg.account!==owner){
       acknowledge();connected(msg.account);
     }
+    if(msg.type==='backupReminder' && owner && hosted){
+      tell('Notebook ready. Save a private recovery copy from Account & devices → Show recovery key before clearing this browser.');
+    }
     if(msg.type==='response'){
       const waiting=requests.get(msg.id);if(!waiting)return;
       requests.delete(msg.id);
@@ -455,7 +467,7 @@
     for(const tab of tabs){
       const name=tab.dataset.filter;
       tab.setAttribute('aria-pressed',String(name===filter));
-      tab.querySelector('span').textContent=entries.filter(e=>name==='all'||(name==='review'?e.attention:e[name==='device'?'local':'remote'])).length;
+      tab.querySelector('span').textContent=index.select(entries,name,'','recent').length;
     }
     const selection=index.select(entries,filter,query,order);
     for(const entry of selection) {
@@ -474,11 +486,16 @@
       const paused=!owner || !navigator.onLine || !!syncError;
       status.textContent=!local && paused?'Cloud only · last seen':state==='Synced' && paused?'Offline copy':state;
       if(paused)status.classList.remove('synced');
+      if(local?.collection)detail.append(local.collection+' · ');
       detail.append(status);
       if(time)detail.append(' · '+(new Date(time).toDateString()===new Date().toDateString()?clock.format(time):dateFormat.format(time)));
       if(local && editor.snapshot().doc.library===local.id)detail.append(' · Active pane');
       info.append(name,detail);primary.append(info);line.append(primary);
-      if(local && !local.account && owner){
+      if(local?.trashed){
+        line.append(button('Restore',async()=>{
+          await library.change(local.id,n=>n?{...n,trashed:false}:undefined);await render();
+        }));
+      } else if(local && !local.account && owner){
         line.append(button('Sync this note',async()=>{
           const account=owner;
           await library.change(local.id,n=>{
@@ -531,6 +548,18 @@
             });
             await render();await synchronize();
           }));
+          if(!local.trashed){
+            actions.append(button('Collection',async()=>{
+              const value=prompt('Collection name on this device. Leave blank to remove the label.',local.collection||'');
+              if(value===null)return;
+              await library.change(local.id,n=>n?{...n,collection:value.trim().slice(0,60)}:undefined);await render();
+            }));
+            actions.append(button('Move to trash',async()=>{
+              if(!confirm('Move this device copy to Trash? It can be restored. Linked notes will continue to sync.'))return;
+              await library.change(local.id,n=>n?{...n,trashed:true}:undefined);
+              expanded='';await render();
+            }));
+          }
           const remove=button('Remove from device',async()=>{
             const risk=!local.account?'This is a device-only note.':local.dirty||local.issue?'Any changes only on this device will be lost.':'Your cloud copy is unchanged.';
             if(!confirm('Remove “'+title+'” from this device? '+risk))return;
@@ -542,7 +571,7 @@
             });
             closeCopy(local.id);await render();
           });
-          remove.classList.add('danger');actions.append(remove);
+          remove.classList.add('danger');if(local.trashed)actions.append(remove);
         }
         if(cloud && owner){
           const del=button('Delete from cloud',async()=>{
@@ -559,7 +588,7 @@
     if(!selection.length){
       const empty=document.createElement('p');empty.className='empty';
       empty.textContent=query.trim()?'No matching notes. Try another word or filter.':
-        filter==='review'?'No pending edits or conflicts.':
+        filter==='review'?'No pending edits or conflicts.':filter==='trash'?'Trash is empty.':filter==='pinned'?'No pinned notes yet.':
         filter==='cloud'?(owner?'No cloud notes yet. Choose Sync this note beside a device note.':'Connect your notebook to see cloud notes.'):
         'Keep an active document here to open it offline, or connect your cloud notebook.';
       list.append(empty);
@@ -585,9 +614,8 @@
     if(!dialog.open) dialog.showModal();
     if(peer?.closed)pause(closedMessage);
     if(notice || syncError)tell(notice || syncError);
-    if(notebook && !hosted && !pagesPrompted && !peer && remembered() && navigator.onLine){
-      pagesPrompted=true;connect();
-    }
+    // The notebook list must never launch a second window on its own.
+    if(!hosted && !peer)el('hostedChoice').hidden=false;
     if(hosted && !owner && !peer && !unlockNeeded && remembered())restoreHosted();
     el('indexBody').scrollTop=0;
     await editor.flush();await render();

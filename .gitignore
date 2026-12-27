@@ -4,3 +4,4 @@ node_modules/
 .env*
 DuelDoc-Gmail-Desktop.json
 client_secret*.json
+Install-DuelDoc-v*.ps1

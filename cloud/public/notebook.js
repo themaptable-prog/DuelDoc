@@ -1,3 +1,4 @@
+import {provision} from './provision.js';
 import {api} from './common.js';
 import {notebookRequest,rememberedKey} from './vault-client.js';
 import {generateCode,importCode,seal,open,deviceKey} from './keys.js';
@@ -95,7 +96,7 @@ function clearSecrets(details={}) {
   connected=false;notify('disconnected',details);el('connectEditor').hidden=false;
   el('returnEditor').hidden=true;el('openEditor').hidden=false;
   el('generated').value=el('keyInput').value='';
-  el('backedUp').checked=el('rememberPending').checked=el('remember').checked=false;
+  el('trustLogin').checked=el('backedUp').checked=el('rememberPending').checked=el('remember').checked=false;el('manualSetup').open=false;
 }
 
 async function run(fn) {
@@ -114,6 +115,9 @@ function action(id,event,fn) {
 function showUnlock() {
   show('unlock');
   const fresh=!proof;
+  el('quickCreate').hidden=!fresh;
+  el('manualSetup').open=false;
+  el('manualSetup').querySelector('summary').textContent=fresh?'Set up manually with a recovery key':'Use my recovery key';
   el('pairPanel').hidden=fresh;el('waiting').hidden=true;el('startPair').hidden=false;
   el('keyTitle').textContent=fresh?'Create your encrypted notebook':'Unlock notebook';
   el('keyHint').textContent=fresh?'Save this key in your password manager. Keep it for recovery if you lose your trusted devices. Losing every copy means losing access to your notes.':'You can also unlock with your saved recovery key.';
@@ -123,6 +127,20 @@ function showUnlock() {
   el('keySubmit').textContent=fresh?'Create notebook':'Unlock';
   tell('');
 }
+async function automaticSetup(){
+  if(proof||!account||view!=='unlock')return;
+  try{
+    const created=await provision(account);
+    if(!created){timer=setTimeout(checkSession,100);return}
+    proof=created.proof;sharedCode=created.code;
+    await enter(created.key);
+    notify('backupReminder');signal();
+  }catch(e){
+    tell('Automatic setup could not finish. Retry on this device before switching. '+e.message);
+    el('retry').hidden=false;
+  }
+}
+action('trustCreate','click',automaticSetup);
 async function validKey(candidate) {
   try {return (await open(candidate,[account,'vault'],proof))==='DuelDoc notebook v1';}
   catch {return false;}
@@ -169,6 +187,7 @@ async function checkSession() {
           el('keyInput').value='';el('backedUp').checked=false;
         }
         showUnlock();
+        if(!proof && incoming?.remember && !skipRemembered)return automaticSetup();
       }
       else if(!el('retry').hidden){el('retry').hidden=true;tell('');}
       if(proof && !skipRemembered) {
@@ -186,6 +205,8 @@ async function checkSession() {
   });
 }
 action('emailForm','submit',async()=>{
+  el('rememberPending').checked=el('remember').checked=el('trustLogin').checked;
+  skipRemembered=false;
   const pair=await newReceiver();
   const state=await api('start','POST',{email:el('email').value.trim(),receiver:pair.request});
   incoming=pair;
@@ -313,6 +334,7 @@ async function forget() {
   catch {return false;}
 }
 action('lock','click',async()=>{
+  if(!confirm('Locking removes the key from this browser. Continue only if you have another trusted device or your recovery key.'))return;
   const forgotten=await forget();clearSecrets({locked:true});showUnlock();
   tell(forgotten?'Notebook locked.':'Locked here. Browser storage could not confirm removal of the remembered key.');
 });

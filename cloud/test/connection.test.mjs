@@ -134,7 +134,7 @@ test('an expired session discards cloud titles without deleting the device copy'
   assert.match(h.el('notebookMessage').textContent,/Sign in again/);
 });
 
-test('a fresh Pages window uses the Notebook click to resume and leaves Open local',async()=>{
+test('Pages opens the notebook locally until the user explicitly connects',async()=>{
   const storage=new Map();
   const first=await harness({storage});
   await first.connect();
@@ -142,6 +142,8 @@ test('a fresh Pages window uses the Notebook click to resume and leaves Open loc
   const second=await harness({storage,openLocal:true});
   assert.equal(second.windows.length,0);
   await second.el('btnNotebook').onclick();
+  assert.equal(second.windows.length,0);
+  await second.el('accountConnect').onclick();
   assert.equal(second.windows.length,1);
   assert.equal(second.frame.hidden,true);
   assert.deepEqual(second.rows(),['a']);

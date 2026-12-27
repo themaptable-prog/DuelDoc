@@ -1,9 +1,9 @@
 // Change the release with every app-shell update.
-const release = '2026.12.28.1';
+const release = '2026.12.28.2';
 const scope = new URL(self.registration.scope);
 const prefix = 'dual-doc:' + scope.pathname + ':';
 const cacheName = prefix + release;
-const shell = ['index.html', 'history.js', 'note-index.js', 'device-notes.js', 'notebook-url.json', 'floating.js', 'offline.js', 'notebook-launch.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const shell = ['index.html', 'studio.css', 'studio.js', 'history.js', 'note-index.js', 'device-notes.js', 'notebook-url.json', 'floating.js', 'offline.js', 'notebook-launch.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 // Cloudflare redirects .html to a clean path. Store the canonical response,
 // since a cached redirect can fail when Chrome replays a navigation.
 const hosted = shell.includes('account.html');
