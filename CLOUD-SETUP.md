@@ -1,9 +1,9 @@
 # Publish DuelDoc Notebook
 
-## Publish v2026.12.27.6 from the existing Windows checkout
+## Publish v2026.12.27.7 from the existing Windows checkout
 
 1. Extract the release ZIP into `C:\Layaider\Repositories\DuelDoc` and merge the folders. Keep the private `cloud/wrangler.jsonc` already on this machine. The script uses the existing Worker, D1 database and Gmail grant. The domain `themaptable.com` must be active in that Worker’s Cloudflare account.
-2. Open PowerShell 7 with Node 24 and run the following commands. The script checks the release, applies the D1 migration, attaches the branded hostname and waits for the release to respond there.
+2. Open PowerShell 7 with Node 24 and run the following commands. The script checks the release, applies any pending D1 migrations, attaches the branded hostname and waits for the release to respond there.
 
 ```powershell
 Set-Location C:\Layaider\Repositories\DuelDoc
@@ -11,7 +11,7 @@ Set-Location C:\Layaider\Repositories\DuelDoc
 ```
 
 3. Open [the branded notebook](https://notebook.themaptable.com/) and sign in. Test opening an existing note from a second device using the instructions below. The old Worker address also serves the same notebook during the transition.
-4. Once that test passes, sync the release files to GitHub using your usual workflow. From [the Pages editor](https://themaptable-prog.github.io/DuelDoc/), open Notebook and confirm the branded address. In an installed copy, choose **App → Check for updates**, then apply the update.
+4. Once that test passes, sync all release files, including the new note-index.js and cloud/test/index.test.mjs, to GitHub using your usual workflow. From [the Pages editor](https://themaptable-prog.github.io/DuelDoc/), open Notebook and confirm the branded address. In an installed copy, choose **App → Check for updates**, then apply the update.
 
 The public repository uses `cloud/wrangler.example.jsonc` as its deployment template. The publishing script removes the private configuration from Git’s index if an older release tracked it. The local file stays on disk. For a new workstation, copy the example to `cloud/wrangler.jsonc`, fill in the existing database ID and sign in with Wrangler. Preserve the Worker’s original IDENTITY_SECRET to keep accounts linked to their notes.
 
@@ -21,22 +21,30 @@ On GitHub Pages, older releases declared a shared root app ID. If Chrome offers 
 
 The dedicated notebook hostname retains its existing Chrome app ID. Chrome treats the branded and GitHub Pages addresses as separate installations; use the address where your local drafts are stored.
 
-## Device notes and cloud selection
+## Using the note index
 
-Both the branded address and GitHub Pages open the original two-pane editor. **Open** and **Notebook** show the device library. **Open a file…** uses the original file picker. Ordinary drafts and files retain the original file-saving behavior.
+The original two-pane editor runs on both hosts. Each address has its own device library. Start on the address where you already keep your drafts. Updating from .6 uses the same local records, app IDs, database and encryption keys.
 
-- Choose **Keep active document on device** for a named, offline library copy. A library note opens in the active pane. Type, rename, undo, or use split view as usual.
-- Under **Cloud notebook**, connect your account. GitHub Pages opens a first-party account window. Approve the connection and keep that window open. The branded editor shows account controls inside Notebook.
-- Choose **Sync this note** beside a device note to upload it, or **Keep on device** beside a cloud note to download it. Edits are saved locally while typing. Selected notes sync while connected after edits, on Save, on returning to the editor, and periodically. Open the Notebook and reconnect after closing a Pages account window.
-- A concurrent change on another device leaves the local edits intact. **Keep edits as new cloud note** publishes the local version separately. You can then download the other version.
-- **Stop syncing** keeps both copies independently. **Remove from device** removes the local library copy. **Delete from cloud** removes the shared copy and retains downloaded copies on devices.
-- A downloaded copy is available to anyone using that browser profile, including offline and after signing out of the cloud. Remove it from the device to clear it there.
+1. Open **Notebook** or **Open**. Choose **New note** to create a named device note, **Keep active document** to add the current document, or **Open a file** to use the original file picker. The editor still supports ordinary files and drafts. A device note saves while you type.
+2. **Connect notebook** opens the account panel on the branded host. On GitHub Pages, approve the connection in the separate account window and keep that window open for sync. Reconnect if you close it.
+3. Choose **Sync this note** beside a device note to share it across your devices. Choose **Keep & open** to download a cloud note and open it in the current pane. Choose **••• → Keep on device** to download without replacing your active document. A linked pair occupies one row.
+4. Click a title to open. Use **••• → Open beside** to keep the active pane in view. The editor asks before replacing an unsaved draft in the other pane. **Pin** keeps the note at the top on this device. You can sort by recent changes or title. Older device notes may have no date until you edit them.
+5. Search checks titles and the text of downloaded notes on your device. It only checks titles for cloud-only notes. **Device** shows offline copies, **Cloud** shows the connected account’s notes, and **Review** lists waiting edits and conflicts.
+6. While connected, selected notes sync after edits, on Save, on return to the editor and periodically. **Sync now** requests a check. If another device changed the same note, use **••• → Keep edits as new cloud note** to preserve both versions. The other version becomes available to download separately.
+
+## Copies and privacy
+
+- **Stop syncing** separates the copies. **Remove from device** removes the device copy, including any changes that have not been uploaded. **Delete from cloud** removes the online copy and retains downloaded copies.
+- The device library is available to anyone using this browser profile, including offline. **Lock** forgets the cloud key but leaves those copies. Ordinary file drafts also stay in browser storage.
+- **Account & devices → Sign out** keeps downloaded copies by default. To remove fully synced copies, select **Remove fully synced copies from this editor** in the sign-out dialog while connected. Keep the editor open until it displays the result. Cleanup uses a fresh cloud revision list and only affects the connected editor address in this browser profile.
+- Unsent edits, conflicts, missing or changed cloud revisions, device-only notes, other accounts, exported files and copies at other addresses stay in place. Check the **Device** list after sign-out, especially on a shared computer. Close any other tabs that still display private notes.
+- The ordinary sign-out option remains available without removal if the revision check fails. Keep your recovery key or a trusted device available.
 
 ## Open an existing notebook on another device
 
 1. Open Notebook in the editor and start sign-in on the new device. Leave the requesting tab open. Select **Remember the notebook key on this device** if this is a personal browser you want to use for future approvals.
 2. Open the email anywhere. If the approving browser already remembers this notebook on the same hostname, compare both codes and choose **Sign in and unlock**. The requesting device opens the notebook automatically.
-3. If the email offers **Approve sign-in**, compare the sign-in code and approve. Then open your notebook in an already unlocked browser, choose **Notebook → Account and device approvals → Approve device**, and select and confirm the code displayed on the new device. This also works from the old Worker address when moving to the branded one. If the requesting tab was reloaded, choose **Request device approval** to get a fresh code.
+3. If the email offers **Approve sign-in**, compare the sign-in code and approve. Then open your notebook in an already unlocked browser, choose **Notebook → Account & devices → Approve device**, and select and confirm the code displayed on the new device. This also works from the old Worker address when moving to the branded one. If the requesting tab was reloaded, choose **Request device approval** to get a fresh code.
 
 A development build may have remembered a key that its browser cannot export. To enable sharing from that browser, enter the saved recovery key there once. The new device receives the key through the encrypted transfer. If all trusted devices are unavailable, use the saved recovery key to unlock a new one. First-time notebook owners should keep that recovery key in their password manager.
 

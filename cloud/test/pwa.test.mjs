@@ -24,3 +24,25 @@ for (const {file,page} of deployments) {
     assert.equal(new URL(self.url,manifestURL).href,manifestURL.href);
   });
 }
+
+import {Script} from 'node:vm';
+for(const dir of ['../../','../.site/']) {
+  test('all editor scripts parse and are available offline in '+dir,async()=>{
+    const base=new URL(dir,import.meta.url);
+    const source=path=>readFile(new URL(path,base),'utf8');
+    const html=await source('index.html');
+    const sw=await source('sw.js');
+    const shell=sw.match(/const shell = \[([^\]]+)\]/)[1];
+    assert.ok(html.includes('v'+sw.match(/const release = '([^']+)'/)[1]));
+    new Script(sw,{filename:'sw.js'});
+    for(const match of html.matchAll(/<script(?: src="\.\/([^"]+)")?>([\s\S]*?)<\/script>/g)){
+      const [,file,inline]=match;
+      if(file)assert.ok(shell.includes("'"+file+"'"),file+' missing from offline shell');
+      new Script(file?await source(file):inline,{filename:file||'index.html'});
+    }
+    assert.ok(html.includes('./note-index.js'));
+    for(const [,file] of shell.matchAll(/'([^']+)'/g)){
+      assert.ok((await readFile(new URL(file,base))).length>0,file);
+    }
+  });
+}

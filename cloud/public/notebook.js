@@ -40,7 +40,9 @@ function connectEditor(){
   if(!peerOrigin || !key) return;
   connected=true;
   el('connectEditor').hidden=true;
-  el('connectionHint').textContent='Connected. Return to the editor to choose notes. Keep this account window open while syncing.';
+  el('connectionHint').textContent=peerOrigin===location.origin
+    ? 'Connected to this editor. Signing out leaves device copies available unless you choose to remove them.'
+    : 'Connected. Return to the editor to choose notes. Keep this account window open while syncing.';
   notify('connected',{account});
 }
 el('connectEditor').onclick=connectEditor;
@@ -49,7 +51,7 @@ async function notebookRequest(msg,owner,k) {
   const call=(path,method,value)=>api(path,method,value,owner);
   if(operation==='list') {
     const rows=await call('notes');
-    return Promise.all(rows.map(async row=>({id:row.id,rev:row.rev,title:await open(k,[owner,row.id,row.rev,'title'],row.title)})));
+    return Promise.all(rows.map(async row=>({id:row.id,rev:row.rev,updated:row.updated,title:await open(k,[owner,row.id,row.rev,'title'],row.title)})));
   }
   if(!/^[a-f0-9-]{36}$/i.test(v?.id)) throw Error('Invalid note.');
   const path='notes/'+v.id;
@@ -77,10 +79,10 @@ function show(next) {
   el('logout').hidden=!['unlock','workspace'].includes(next);
   el('retry').hidden=true;
 }
-function clearSecrets() {
+function clearSecrets(details={}) {
   key=null;sharedCode=null;incoming=null;clearTimeout(pairTimer);
   el('legacyRecovery').value='';el('deviceList').replaceChildren();if(el('approvals').open) el('approvals').close();
-  connected=false;notify('disconnected');el('connectEditor').hidden=false;
+  connected=false;notify('disconnected',details);el('connectEditor').hidden=false;
   el('generated').value=el('keyInput').value='';
   el('backedUp').checked=el('rememberPending').checked=el('remember').checked=false;
 }
@@ -282,11 +284,22 @@ action('lock','click',async()=>{
   tell(forgotten?'Notebook locked.':'Locked here. Browser storage could not confirm removal of the remembered key.');
 });
 action('logout','click',async()=>{
-  const forgotten=await forget();
-  clearSecrets();showUnlock();
+  const dlg=el('signOutOptions');
+  el('removeChoice').hidden=!connected;
+  el('removeSynced').checked=false;
+  dlg.returnValue='cancel';
+  dlg.showModal();
+  await new Promise(resolve=>dlg.addEventListener('close',resolve,{once:true}));
+  if(dlg.returnValue!=='signout') return;
+  // A fresh, authenticated revision list is required for local removal.
+  const revisions=connected && el('removeSynced').checked
+    ? (await vaultApi('notes')).map(({id,rev})=>({id,rev})) : null;
   await api('logout','POST',{});
+  const forgotten=await forget();
+  clearSecrets({signedOut:true,account,revisions});
   account=proof=null;el('email').value='';show('login');
-  tell(forgotten?'Signed out.':'Signed out. Browser storage could not confirm removal of the remembered key.');
+  tell((forgotten?'Signed out.':'Signed out. Browser storage could not confirm removal of the remembered key.')+
+    (revisions?' Check the editor for the device removal summary.':''));
 });
 el('retry').onclick=checkSession;
 window.addEventListener('pagehide',()=>notify('disconnected'));

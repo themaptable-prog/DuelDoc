@@ -5,7 +5,7 @@ await mkdir(site,{recursive:true});
 await cp(new URL('public/',here),site,{recursive:true});
 await cp(new URL('public/index.html',here),new URL('account.html',site));
 const root=new URL('../',here);
-const files=['history.js','device-notes.js','floating.js','notebook-launch.js','offline.js','sw.js',
+const files=['history.js','note-index.js','device-notes.js','floating.js','notebook-launch.js','offline.js','sw.js',
   'icon-192.png','icon-512.png','notebook-url.json'];
 for(const name of files) await cp(new URL(name,root),new URL(name,site));
 // The dedicated hostname previously installed with the origin root as its identity.

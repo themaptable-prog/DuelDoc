@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
-  <title>Dual Doc v2026.12.27.6</title>
+  <title>Dual Doc v2026.12.27.7</title>
   <meta name="theme-color" content="#121212">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png">
@@ -378,13 +378,77 @@
     #appOptions label { display: flex; align-items: center; gap: .6rem; margin: 1rem 0; }
     #appOptions .actions { display: flex; flex-wrap: wrap; gap: .4rem; }
     #btnOptions.update-ready { border-color: var(--active-color); }
-  #notebookDialog {width:min(40rem,94vw);max-height:87dvh;overflow:auto}
-    .library-head,.library-row,.library-actions {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
-    .library-head {justify-content:space-between}.library-head h2 {margin:0}
-    .library-row {border-top:1px solid #8885;padding:.4rem 0}
-    .library-row span {flex:1 1 11rem;overflow-wrap:anywhere}.library-row small {display:block;opacity:.8}
-    #accountFrame {width:100%;height:22rem;border:0;margin-top:.5rem}
-    #notebookDialog [hidden]{display:none!important} #notebookMessage {min-height:1.3em}
+    #notebookDialog {
+      width:min(46rem,96vw); height:min(42rem,92dvh); max-height:96dvh;
+      padding:0; border-radius:14px; overflow:hidden; font:normal 14px/1.4 system-ui,sans-serif;
+      --faint:color-mix(in srgb,var(--text-color) 72%,var(--surface-color));
+      --blue:color-mix(in srgb,var(--accent-color) 62%,var(--text-color));
+      --tint:color-mix(in srgb,var(--accent-color) 14%,var(--surface-color));
+      --ok:#63d6ae; --danger:#ffa29f;
+    }
+    .light-theme #notebookDialog {--ok:#006849;--danger:#b71c1c;color-scheme:light}
+    #notebookDialog[open] {display:flex;flex-direction:column}
+    #notebookDialog .btn {font:500 13px/1.3 system-ui,sans-serif;white-space:normal;gap:6px;border-radius:8px;padding:7px 11px}
+    #notebookDialog .btn:hover {border-color:var(--blue)}
+    #notebookDialog :focus-visible {outline:2px solid var(--blue);outline-offset:-2px}
+    #notebookDialog button {touch-action:manipulation;cursor:pointer}
+    .library-head,.library-actions,.library-row,.library-tools,.library-tabs,.note-main,.note-actions {display:flex;align-items:center;gap:8px}
+    .library-head,.library-tools,.library-tabs,.library-actions {padding:12px 18px}
+    .library-head {justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--border-color)}
+    .library-head h2 {font-size:21px;font-weight:650;letter-spacing:-.5px}
+    .library-head>div:first-child {flex:1;min-width:140px}
+    #connectionState {display:flex;align-items:center;gap:6px;color:var(--faint);font-size:12px}
+    #connectionState::before {content:"";height:7px;width:7px;border-radius:50%;background:currentColor}
+    #connectionState[data-state="ready"]::before {background:var(--ok)}
+    #connectionState[data-state="busy"]::before {background:var(--blue)}
+    #connectionState[data-state="error"]::before {background:var(--active-color)}
+    #indexBody {min-height:0;overflow:auto;flex:1;overscroll-behavior:contain}
+    #accountFrame {display:block;width:100%;height:min(28rem,60dvh);border:0;border-bottom:1px solid var(--border-color)}
+    .library-tools {padding-bottom:0}
+    #newNoteTitle {width:100%;margin-bottom:1rem}
+    #newNoteDialog {font:normal 15px/1.4 system-ui,sans-serif}
+    .library-tools input,.library-tools select,#newNoteTitle {min-width:0;border:1px solid var(--border-color);font:inherit;background:var(--bg-color);color:var(--text-color);border-radius:8px;padding:9px;user-select:text}
+    .library-tools input {flex:1;width:100%}
+    .library-tabs {overflow-x:auto;gap:4px;scrollbar-width:thin;border-bottom:1px solid var(--border-color)}
+    #notebookDialog .library-tabs button {border:0;white-space:nowrap;padding:6px 10px;background:none;color:var(--faint);min-height:32px}
+    #notebookDialog .library-tabs [aria-pressed="true"] {background:var(--tint);color:var(--blue);font-weight:650}
+    .library-tabs span {font-variant-numeric:tabular-nums;font-size:12px}
+    #noteList {padding:0 18px 4px}
+    .library-row {flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--border-color)}
+    .library-row:last-child {border:0}
+    .note-main {flex:1;min-width:0;text-align:left;background:none;color:inherit;border:0;padding:4px 0;font:inherit}
+    .note-main:hover strong {color:var(--blue)}
+    .note-main>span {min-width:0}
+    .note-main strong {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:600}
+    .note-main small {display:block;font-size:12px;color:var(--faint);overflow-wrap:anywhere;margin-top:3px}
+    .note-main .pin {color:var(--active-color);margin-right:5px}
+    .note-main .synced {color:var(--ok)}
+    .note-main .attention {color:var(--active-color)}
+    #notebookDialog .more {background:none;font-weight:bold;letter-spacing:1px}
+    .note-actions {flex-basis:100%;flex-wrap:wrap;padding:6px 0}
+    #notebookDialog .danger {color:var(--danger)}
+    #notebookDialog .library-actions {flex-wrap:wrap;border-top:1px solid var(--border-color);background:var(--surface-color);padding-block:10px}
+    #notebookDialog #notebookMessage {margin:0;max-height:5em;overflow:auto;font-size:13px;color:var(--faint);padding:7px 18px;background:var(--tint)}
+    #notebookMessage:empty {display:none}
+    #noteList .empty {margin:1.8rem auto;text-align:center;max-width:34ch;color:var(--faint)}
+    @media(max-width:540px) {
+      #notebookDialog {width:100%;max-width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0}
+      .library-head,.library-tools,.library-actions,.library-tabs,#noteList {padding-inline:12px}
+      .library-head>div:first-child {min-width:100%;display:flex;align-items:center;justify-content:space-between}
+      .library-head form {margin-left:auto}
+      #notebookDialog .btn {padding-inline:9px}
+      .library-tools input {font-size:16px}
+      .library-tools select {max-width:36%}
+      #notebookDialog .library-tabs button {font-size:12px;padding-inline:6px;gap:4px}
+      .library-tabs {gap:1px}
+      .library-row {gap:5px}
+      .library-actions {padding-bottom:max(10px,env(safe-area-inset-bottom))}
+    }
+    @media(max-height:480px) {
+      #notebookDialog .library-head>div:first-child {display:none}
+      #notebookDialog .library-head {padding-block:4px}
+      #notebookDialog .library-actions {padding-block:4px}
+    }
   </style>
 </head>
 <body>
@@ -482,13 +546,44 @@
   <div class="caret-measure" id="caretMeasure" aria-hidden="true"></div>
 
   <dialog class="replace-dialog" id="notebookDialog" aria-labelledby="notebookTitle">
-    <header class="library-head"><h2 id="notebookTitle">Notebook</h2><form method="dialog"><button class="btn">Done</button></form></header>
+    <header class="library-head">
+      <div><h2 id="notebookTitle">Notebook</h2><div id="connectionState" role="status">Device only</div></div>
+      <button class="btn" id="accountConnect">Connect notebook</button>
+      <button class="btn" id="syncNow" hidden>Sync now</button>
+      <form method="dialog"><button class="btn active">Done</button></form>
+    </header>
     <p id="notebookMessage" role="status"></p>
-    <div class="library-actions"><button class="btn" id="keepActive">Keep active document on device</button><button class="btn" id="browseFile">Open a file…</button><button class="btn" id="exportFile" hidden>Export active note as a file</button></div>
-    <h3>On this device</h3><p>Kept notes are available offline in this browser, including after sign-out.</p><div id="localNotes"></div>
-    <h3>Cloud notebook</h3><div class="library-actions"><button class="btn" id="accountConnect">Connect notebook</button><button class="btn" id="syncNow" hidden>Sync now</button></div>
-    <div id="cloudNotes"></div>
-    <iframe id="accountFrame" title="Notebook account and device approval" hidden></iframe>
+    <div id="indexBody">
+      <iframe id="accountFrame" title="Notebook account and device approval" hidden></iframe>
+      <div class="library-tools">
+        <input type="search" id="findNote" aria-label="Search titles and device text" placeholder="Search notes" title="Search all titles and text on this device" autocomplete="off">
+        <select id="orderNotes" aria-label="Sort notes"><option value="recent">Recent</option><option value="name">A–Z</option></select>
+      </div>
+      <nav class="library-tabs" aria-label="Filter notes">
+        <button class="btn" data-filter="all" aria-pressed="true">All <span></span></button>
+        <button class="btn" data-filter="device" aria-pressed="false">Device <span></span></button>
+        <button class="btn" data-filter="cloud" aria-pressed="false">Cloud <span></span></button>
+        <button class="btn" data-filter="review" aria-pressed="false">Review <span></span></button>
+      </nav>
+      <div id="noteList" aria-label="Notes"></div>
+    </div>
+    <footer class="library-actions">
+      <button class="btn active" id="createNote">+ New note</button>
+      <button class="btn" id="keepActive" title="Keep active document on device">Keep active document</button>
+      <button class="btn" id="browseFile">Open a file…</button>
+      <button class="btn" id="exportFile" hidden>Export active note</button>
+    </footer>
+  </dialog>
+  <dialog class="replace-dialog" id="newNoteDialog" aria-labelledby="createNoteTitle">
+    <form method="dialog">
+      <h2 id="createNoteTitle">New device note</h2>
+      <p>Give the note a title. You can sync it later from Notebook.</p>
+      <input id="newNoteTitle" aria-label="Note title" required maxlength="150" autocomplete="off" autofocus>
+      <div class="button-group">
+        <button class="btn" type="button" id="cancelCreate">Cancel</button>
+        <button class="btn active" type="submit" value="create">Create and open</button>
+      </div>
+    </form>
   </dialog>
   <dialog class="replace-dialog" id="appOptions" aria-labelledby="optionsTitle">
     <h2 id="optionsTitle">App settings</h2>
@@ -517,6 +612,7 @@
     </form>
   </dialog>
 
+  <script src="./note-index.js"></script>
   <script src="./device-notes.js"></script>
   <script src="./history.js"></script>
   <script src="./floating.js" defer></script>
@@ -1352,14 +1448,14 @@
         doc.pendingWrites=(doc.pendingWrites||0)+1;
         doc.writing=(doc.writing||Promise.resolve()).then(async()=>{
           if(title===doc.storedName && body===doc.storedText) return;
-          await deviceNotes.change(doc.library,row=>{
+          const written=await deviceNotes.change(doc.library,row=>{
             if(!row || row.title!==doc.storedName || row.body!==doc.storedText)
               throw Error('This device copy changed in another tab. Use Notebook → Keep active document on device to save a separate copy.');
-            return {...row,title,body,dirty:true};
+            return {...row,title,body,dirty:true,updated:Date.now()};
           });
           doc.storedName=title;doc.storedText=body;doc.savedName=title;doc.savedText=body;
           doc.writeError=null;
-          window.dispatchEvent(new Event('notebook-edited'));
+          window.dispatchEvent(new CustomEvent('notebook-edited',{detail:{linked:!!written.account}}));
         }).catch(error=>{
           if(!doc.writeError) alert(error.message);
           doc.writeError=error.message;
@@ -1367,14 +1463,42 @@
       }
       window.editorLibrary={
         snapshot(){const id=activeDocId, doc=documents[id];return {id,doc,title:doc.name,body:editors[id].value};},
-        async open(row){
+        async create(title){
           if(fileBusy) return false;
-          const other=[1,2].find(id=>documents[id]?.library===row.id);
-          if(other){if(!isSplit) firstDocId=other;renderView();setActivePane(other);editors[other].focus();return true;}
           const id=activeDocId;
           setFileBusy(true);
-          try{if(!await canReplaceDocument(id,'Open')) return false;loadLibrary(id,row);return true;}
-          finally{setFileBusy(false);}
+          try {
+            if(!await canReplaceDocument(id,'Open')) return false;
+            const ref=crypto.randomUUID();
+            const note=await deviceNotes.change(ref,()=>({id:ref,title,body:'',account:null,rev:0,dirty:false,updated:Date.now()}));
+            loadLibrary(id,note);
+            return true;
+          } finally {setFileBusy(false);}
+        },
+        async open(row,beside=false){
+          if(fileBusy) return false;
+          const other=[1,2].find(id=>documents[id]?.library===row.id);
+          const id=other || (beside ? 3-activeDocId : activeDocId);
+          setFileBusy(true);
+          try {
+            if(!other && !await canReplaceDocument(id,'Open')) return false;
+            if(!other){
+              const latest=await deviceNotes.get(row.id);
+              if(!latest) throw Error('This note was removed in another tab.');
+              loadLibrary(id,latest);
+            }
+            if(beside) isSplit=true;
+            if(!isSplit) firstDocId=id;
+            renderView();setActivePane(id);persistView();
+            return true;
+          } finally {setFileBusy(false);}
+        },
+        focus(){getActiveEditor().focus();},
+        canRemove(ref){
+          return ![1,2].some(id=>{
+            const doc=documents[id];
+            return doc?.library===ref && (doc.pendingWrites || doc.writeError || doc.text!==doc.storedText || doc.name!==doc.storedName);
+          });
         },
         attach(snapshot,row){
           if(documents[snapshot.id]!==snapshot.doc || snapshot.doc.text!==snapshot.body || snapshot.doc.name!==snapshot.title) return;

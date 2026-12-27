@@ -14,6 +14,18 @@
 <dialog id="approvals"><h2>Approve a device</h2><p>Approve only when the full device code matches the one on the other screen. Approval shares access to all notes in this notebook.</p>
 <form id="enableShare" hidden><label for="legacyRecovery">Recovery key</label><input type="password" autocomplete="off" id="legacyRecovery" required><p>This browser remembers a key from an earlier release. Enter your recovery key once to enable sharing.</p><label><input type="checkbox" id="rememberUpgrade" checked> Remember on this device</label><button>Enable sharing</button></form>
 <div id="deviceList"></div><p id="deviceStatus" role="status"></p><div class="actions"><button id="reloadPairs">Refresh</button><button id="closePairs">Done</button></div></dialog>
+<dialog id="signOutOptions" aria-labelledby="leaveTitle">
+<form method="dialog">
+<h2 id="leaveTitle">Sign out of this notebook?</h2>
+<p>The remembered key will be forgotten. Keep your recovery key or another trusted device available.</p>
+<p>Device copies stay readable after sign-out.</p>
+<div id="removeChoice">
+<label><input type="checkbox" id="removeSynced"> Remove fully synced copies from this editor</label>
+<p>Only copies matching the cloud are removed. Unsynced changes, conflicts, other accounts and device-only notes stay here. Cloud notes stay online.</p>
+</div>
+<div class="actions"><button value="cancel" autofocus>Cancel</button><button value="signout" class="primary">Sign out</button></div>
+</form>
+</dialog>
 <section id="workspace" hidden><h2>Connect to the editor</h2>
 <p id="connectionHint">Waiting for the editor connection…</p><button id="connectEditor" class="primary" disabled>Connect this editor</button>
 <a href="/" class="button" target="_top">Open DuelDoc</a></section>

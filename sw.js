@@ -1,9 +1,9 @@
 // Change the release with every app-shell update.
-const release = '2026.12.27.6';
+const release = '2026.12.27.7';
 const scope = new URL(self.registration.scope);
 const prefix = 'dual-doc:' + scope.pathname + ':';
 const cacheName = prefix + release;
-const shell = ['index.html', 'history.js', 'device-notes.js', 'notebook-url.json', 'floating.js', 'offline.js', 'notebook-launch.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const shell = ['index.html', 'history.js', 'note-index.js', 'device-notes.js', 'notebook-url.json', 'floating.js', 'offline.js', 'notebook-launch.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const urls = shell.map(file => new URL(file, scope).href);
 
 self.addEventListener('install', event => {
