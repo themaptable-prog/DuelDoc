@@ -5,7 +5,7 @@ export async function api(path, method = 'GET', value, account) {
   let response;
   try {
     response = await fetch('/api/' + path,{method,headers,credentials:'same-origin',cache:'no-store',
-      signal:path==='me'?AbortSignal.timeout(12000):undefined,
+      signal:path==='me' || path.startsWith('notes')?AbortSignal.timeout(12000):undefined,
       body:value === undefined ? undefined : JSON.stringify(value)});
   } catch { throw new Error('Connection lost. Reconnect and try again.'); }
   const result = await response.json();

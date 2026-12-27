@@ -9,14 +9,14 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const origin='https://notebook.example.test';
 
 // Run the actual launcher with a tiny in-memory editor and deterministic popup timers.
-async function harness({blocked=false,offline=false,hosted=false}={}){
-  const events={}, timers=new Map(), nodes=new Map(), windows=[];
+async function harness({blocked=false,offline=false,hosted=false,storage=new Map(),openLocal=false}={}){
+  const opened=[],doc={library:"a"},events={}, timers=new Map(), nodes=new Map(), windows=[];
   const element=()=>({
     hidden:false,children:[],value:'',dataset:{},classList:{add(){},remove(){}},
     append(...items){this.children.push(...items);},
     replaceChildren(){this.children=[];},
     contains(){return false;},addEventListener(){},setAttribute(k,v){this[k]=v;},
-    removeAttribute(k){delete this[k];},showModal(){this.open=true;},querySelector(){return {};},
+    removeAttribute(k){delete this[k];},showModal(){this.open=true;},close(){this.open=false;},querySelector(){return {};},
   });
   const el=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
   const tabs=['all','cloud','device','review'].map(filter=>({...element(),dataset:{filter}}));
@@ -25,19 +25,20 @@ async function harness({blocked=false,offline=false,hosted=false}={}){
   const cloud=[{id:'linked',title:'Downloaded',rev:2},{id:'other',title:'Online',rev:1}];
   const makeWindow=()=>{
     const win={closed:false,document:{body:{}},location:{replace(url){win.url=url;}},
-      postMessage(msg){win.last=msg;},close(){win.closed=true;}};
+      messages:[],postMessage(msg){win.messages.push(msg);win.last=msg;},close(){win.closed=true;}};
     windows.push(win);return win;
   };
   const frame=el('accountFrame');frame.hidden=true;
   if(hosted)frame.contentWindow=makeWindow();
   const window={noteIndex:globalThis.noteIndex,
-    deviceNotes:{list:async()=>[device],change:async()=>device},
-    editorLibrary:{snapshot:()=>({doc:{library:'a'}}),flush:async()=>{},refresh(){}},
+    deviceNotes:{list:async()=>[device],change:async(id,fn)=>id===device.id?device:fn(null)},
+    editorLibrary:{snapshot:()=>({doc}),open:async note=>{opened.push(note.id);return true;},focus(){},flush:async()=>{},refresh(){}},
     open:()=>blocked?null:makeWindow(),addEventListener:(name,fn)=>events[name]=fn
   };
   function timer(fn,ms){timers.set(fn,ms);return fn;}
   const env={window,document:{getElementById:el,createElement:element,querySelector:()=>hosted,addEventListener(){}},
-    URL,crypto,Intl,AbortSignal,navigator:{onLine:true},location:{protocol:'https:',origin},
+    URL,crypto,Intl,AbortSignal,navigator:{onLine:true,locks:{request:(_,fn)=>fn()}},
+    localStorage:{getItem:key=>storage.get(key),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},location:{protocol:'https:',origin,pathname:'/DuelDoc/'},
     noteIndex:globalThis.noteIndex,sessionStorage:{getItem(){},setItem(){},removeItem(){}},
     setInterval:timer,setTimeout:timer,clearInterval:fn=>timers.delete(fn),clearTimeout:fn=>timers.delete(fn),
     fetch:async(url,opts)=>{
@@ -45,7 +46,7 @@ async function harness({blocked=false,offline=false,hosted=false}={}){
       return {ok:true,json:async()=>({url:origin})};
     }};
   runInNewContext(script,env);
-  await el('btnNotebook').onclick();
+  await el(openLocal?'btnOpen':'btnNotebook').onclick();
   const rows=()=>el('noteList').children.filter(row=>row.className==='library-row').map(row=>row.dataset.key);
   const fire=ms=>{for(const [fn,delay] of timers)if(ms===delay)fn();};
   async function connect(account='one'){
@@ -59,7 +60,7 @@ async function harness({blocked=false,offline=false,hosted=false}={}){
     await tick();
     return {win,send};
   }
-  return {el,rows,fire,connect,tabs,device,windows,frame};
+  return {el,rows,fire,connect,tabs,device,windows,frame,opened,events};
 }
 
 test('closing a popup preserves local edits, releases Cloud filter and expires previews',async()=>{
@@ -121,4 +122,49 @@ test('an expired session discards cloud titles without deleting the device copy'
   assert.deepEqual(h.rows(),['a']);
   assert.equal(h.el('accountConnect').textContent,'Reconnect');
   assert.match(h.el('notebookMessage').textContent,/Sign in again/);
+});
+
+test('a fresh Pages window uses the Notebook click to resume and leaves Open local',async()=>{
+  const storage=new Map();
+  const first=await harness({storage});
+  await first.connect();
+  assert.equal([...storage.values()].join(), '1');
+  const second=await harness({storage,openLocal:true});
+  assert.equal(second.windows.length,0);
+  await second.el('btnNotebook').onclick();
+  assert.equal(second.windows.length,1);
+  assert.equal(second.frame.hidden,true);
+  assert.deepEqual(second.rows(),['a']);
+});
+
+test('opening a downloaded copy when disconnected never starts a login',async()=>{
+  const h=await harness();
+  const {win}=await h.connect();
+  win.close();h.fire(700);await tick();
+  await h.el('noteList').children[0].children[0].onclick();
+  assert.deepEqual(h.opened,['a']);
+  assert.equal(h.windows.length,1);
+});
+
+test('selecting a preview remembers the exact note only for the same account',async()=>{
+  for(const account of ['one','two']){
+    const h=await harness();
+    const {win}=await h.connect();
+    win.close();h.fire(700);await tick();
+    await h.el('noteList').children[1].children[0].onclick();
+    const next=h.windows.at(-1);
+    const channelId=new URL(next.url).hash.slice(1);
+    const send=(type,extra)=>h.events.message({origin,source:next,data:{channelId,type,...extra}});
+    send('connected',{account});await tick();
+    const get=next.messages.find(m=>m.operation==='get');
+    if(account==='two'){
+      assert.equal(get,undefined);
+      assert.deepEqual(h.opened,[]);
+    }else{
+      assert.equal(get.values.id,'other');
+      send('response',{id:get.id,data:{title:'Online',body:'Hello',rev:1}});
+      await tick();
+      assert.equal(h.opened.length,1);
+    }
+  }
 });

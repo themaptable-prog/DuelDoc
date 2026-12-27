@@ -1,7 +1,8 @@
 import {api} from './common.js';
+import {notebookRequest,rememberedKey} from './vault-client.js';
 import {generateCode,importCode,seal,open,deviceKey} from './keys.js';
 
-import {receiver,fingerprint,receive,envelopeFor,rememberCode,recalledCode} from './transfer.js';
+import {receiver,fingerprint,receive,envelopeFor,rememberCode} from './transfer.js';
 let incoming=null, pairTimer, sharedCode=null;
 const el=id=>document.getElementById(id);
 const views=['login','pending','unlock','workspace'];
@@ -56,27 +57,6 @@ el('returnEditor').onclick=()=>{
   if(editor && !editor.closed)editor.focus();
   else tell('The editor was closed. Open Notebook from the editor to reconnect.');
 };
-async function notebookRequest(msg,owner,k) {
-  const {operation,values:v}=msg;
-  const call=(path,method,value)=>api(path,method,value,owner);
-  if(operation==='list') {
-    const rows=await call('notes');
-    return Promise.all(rows.map(async row=>({id:row.id,rev:row.rev,updated:row.updated,title:await open(k,[owner,row.id,row.rev,'title'],row.title)})));
-  }
-  if(!/^[a-f0-9-]{36}$/i.test(v?.id)) throw Error('Invalid note.');
-  const path='notes/'+v.id;
-  if(operation==='get') {
-    const row=await call(path);
-    const [title,body]=await Promise.all(['title','body'].map(field=>open(k,[owner,row.id,row.rev,field],row[field])));
-    return {id:row.id,rev:row.rev,title,body};
-  }
-  if(operation==='put') {
-    const [title,body]=await Promise.all(['title','body'].map(field=>seal(k,[owner,v.id,v.base+1,field],v[field])));
-    return call(path,'PUT',{title,body,base:v.base});
-  }
-  if(operation==='delete') return call(path,'DELETE',{base:v.base});
-  throw Error('Unknown notebook action.');
-}
 const tell=message=>{el('status').textContent=message;};
 const vaultApi=(path,method,value)=>api(path,method,value,account);
 function show(next) {
@@ -152,12 +132,8 @@ async function checkSession() {
       account=state.account;proof=state.proof;editorOrigin=state.editorOrigin;
       showUnlock();
       if(proof && !skipRemembered) {
-        const saved=await deviceKey(account,'get').catch(()=>null);
-        if(saved?.local) {
-          const code=await recalledCode(account,saved);
-          const candidate=await importCode(code);
-          if(await validKey(candidate)){sharedCode=code;await enter(candidate);}
-        } else if(saved && await validKey(saved)) await enter(saved);
+        const saved=await rememberedKey(account,proof);
+        if(saved){sharedCode=saved.code;await enter(saved.key);}
       }
       if(view==='unlock' && proof && incoming) {
         showWait();schedulePoll(0);

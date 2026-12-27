@@ -20,5 +20,6 @@ await writeFile(new URL('editor.js',site),inline[1]);
 await writeFile(new URL('index.html',site),html.replace(inline[0],'<script src="./editor.js"></script>')
   .replace('<head>','<head><meta name="dueldoc-worker" content="1">'));
 // Only the Worker needs an external copy of the inline editor script under its CSP.
+// Only public scripts go into the offline shell. Session and note API responses stay network-only.
 const sw=await readFile(new URL('sw.js',site),'utf8');
-await writeFile(new URL('sw.js',site),sw.replace("'index.html',","'index.html', 'editor.js',"));
+await writeFile(new URL('sw.js',site),sw.replace("'index.html',","'index.html', 'editor.js', 'vault-client.js', 'keys.js', 'transfer.js', 'common.js',"));

@@ -120,7 +120,7 @@ async function start(req, env, now, origin, mailer) {
 async function api(req, env, url, mailer) {
   const path = url.pathname, method = req.method, db = env.DB;
   const now = Math.floor(Date.now()/1000);
-  if(method==='GET' && path==='/api/version') return json({release:'2026.12.27.8'});
+  if(method==='GET' && path==='/api/version') return json({release:'2026.12.27.9'});
   if (method !== 'GET' && req.headers.get('Origin') !== url.origin) fail(403,'Open the notebook to continue.');
   if (method === 'POST' && path === '/api/start') return start(req,env,now,url.origin,mailer);
   const token = (req.headers.get('Cookie') || '').split(/;\s*/).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
