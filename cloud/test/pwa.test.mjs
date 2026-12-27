@@ -75,3 +75,97 @@ test('offline sign-in uses canonical static pages and never intercepts API or re
     assert.equal(await serve(path),undefined);
   }
 });
+
+test('the Pages worker isolates messages, navigation and caches from sibling apps',async()=>{
+  const scope=deployments[0].page;
+  const other=new URL('/Queuevid/',scope).href;
+  const source=await readFile(new URL('../../sw.js',import.meta.url),'utf8');
+  const events={},removed=[];
+  let skipped=0,reply,task;
+  new Script(source).runInNewContext({URL,Request,self:{
+    registration:{scope},addEventListener:(type,fn)=>events[type]=fn,
+    skipWaiting:()=>{skipped++;},clients:{claim(){}}
+  },caches:{
+    keys:async()=>['dual-doc:/DuelDoc/:old','dual-doc:/:legacy','queuevid:'+other+':old'],
+    delete:async name=>removed.push(name)
+  }});
+  const send=(url,data)=>events.message({source:{url},data,ports:[{postMessage:v=>reply=v}],waitUntil(){}});
+  send(other,'DUELDOC_IDENTITY');
+  assert.equal(reply,undefined);
+  send(scope,'DUELDOC_IDENTITY');
+  assert.equal(reply.appId,scope);
+  assert.equal(reply.scope,scope);
+  const update={type:'DUELDOC_APPLY',appId:scope,release:reply.release};
+  send(other,'APPLY_UPDATE');
+  send(other,update);
+  send(scope,{...update,appId:other});
+  send(scope,{...update,release:'stale'});
+  assert.equal(skipped,0);
+  send(scope+'index.html',update);
+  assert.equal(skipped,1);
+  send(scope,'APPLY_UPDATE'); // upgrade from the previous Dual Doc release
+  assert.equal(skipped,2);
+  events.activate({waitUntil:value=>task=value});
+  await task;
+  assert.deepEqual(removed,['dual-doc:/DuelDoc/:old']);
+  for(const path of ['','index.html','app.webmanifest','sw.js']){
+    events.fetch({request:{url:other+path,method:'GET',mode:'navigate'},respondWith:()=>assert.fail('Queuevid intercepted')});
+  }
+});
+
+test('Dual Doc verifies both the installed app and the waiting worker before offering a restart',async()=>{
+  const scope=deployments[0].page;
+  const origin=new URL(scope).origin;
+  const sibling=origin+'/Queuevid/';
+  const manifestURL=scope+'manifest.webmanifest';
+  const source=await readFile(new URL('../../offline.js',import.meta.url),'utf8');
+  const manifest=JSON.parse(await readFile(new URL(deployments[0].file,import.meta.url),'utf8'));
+  const identity={app:'dueldoc',scope,appId:scope,release:'2026.12.28.2'};
+  const wait=()=>new Promise(r=>setImmediate(r));
+  async function harness({id=scope,url=manifestURL,info=identity,worker=scope,actual=manifest}={}){
+    const controls={},sent=[];
+    const el=k=>controls[k]??={hidden:k==='applyUpdate',classList:{add(){},remove(){}}};
+    const reg={scope,active:{scriptURL:scope+'sw.js'},addEventListener(){},
+      waiting:{scriptURL:worker+'sw.js',postMessage(msg,ports){
+        sent.push(msg);
+        if(msg==='DUELDOC_IDENTITY')ports[0].postMessage(info);
+      }}};
+    class Channel {
+      port1={close(){}};
+      port2={postMessage:data=>this.port1.onmessage({data})};
+    }
+    let registered=0;
+    new Script(source).runInNewContext({URL,MessageChannel:Channel,setTimeout,clearTimeout,setInterval(){},Event,
+      window:{isSecureContext:true,addEventListener(){},dispatchEvent:()=>true},
+      location:new URL(scope),document:{baseURI:scope,getElementById:el,addEventListener(){},
+        querySelector:q=>q.startsWith('link')?{href:manifestURL}:null},
+      fetch:async()=>({ok:true,json:async()=>actual}),
+      navigator:{onLine:true,getInstalledRelatedApps:async()=>[{platform:'webapp',url,id}],
+        serviceWorker:{getRegistration:async()=>reg,register:async()=>{registered++;return reg;},addEventListener(){}}}
+    });
+    await wait();
+    return {el,reg,sent,registered};
+  }
+  for(const config of [{id:null},{id:'./'},{id:origin+'/'},{id:sibling},{url:sibling+'app.webmanifest'}]){
+    const h=await harness(config);
+    assert.equal(h.el('installApp').disabled,false);
+  }
+  for(const config of [{worker:sibling},{actual:{...manifest,id:'./'}}]){
+    const h=await harness(config);
+    assert.equal(h.registered,0);
+    assert.deepEqual(h.sent,[]);
+    assert.equal(h.el('applyUpdate').hidden,true);
+  }
+  const bad=await harness({info:{...identity,appId:sibling}});
+  assert.equal(bad.el('applyUpdate').hidden,true);
+  const good=await harness();
+  assert.equal(good.el('installApp').disabled,true);
+  assert.equal(good.el('applyUpdate').hidden,false);
+  good.reg.waiting={scriptURL:sibling+'sw.js',postMessage:()=>assert.fail('foreign update')};
+  good.el('applyUpdate').onclick();
+  assert.equal(good.el('applyUpdate').hidden,true);
+  const verified=await harness();
+  verified.el('applyUpdate').onclick();
+  assert.equal(verified.sent.at(-1).type,'DUELDOC_APPLY');
+  assert.equal(verified.sent.at(-1).appId,scope);
+});

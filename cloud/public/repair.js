@@ -5,12 +5,17 @@ async function repair(){
   const result=await fetch('/api/version',{cache:'no-store',signal:AbortSignal.timeout(10000)});
   const {release}=await result.json();
   if(!result.ok || !release) throw Error();
-  const reg=await navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'});
   const own=worker=>worker?.scriptURL===location.origin+'/sw.js';
-  if(reg.scope!==location.origin+'/') throw Error();
+  const root=location.origin+'/';
+  const matches=reg=>reg.scope===root && [reg.active,reg.waiting,reg.installing].every(w=>!w || own(w));
+  const current=await navigator.serviceWorker.getRegistration(root);
+  if(current && !matches(current))throw Error();
+  const reg=await navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'});
+  if(!matches(reg))throw Error();
   if(!reg.installing && !reg.waiting)await reg.update();
   for(let i=0;i<300;i++){
-    if(own(reg.waiting)) reg.waiting.postMessage('APPLY_UPDATE');
+    if(!matches(reg))throw Error();
+    if(reg.waiting) reg.waiting.postMessage({type:'DUELDOC_APPLY',appId:root,release});
     if(!reg.installing && !reg.waiting && own(reg.active) && reg.active.state==='activated') break;
     await wait(100);
   }

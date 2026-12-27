@@ -39,7 +39,7 @@ try {
     for ($attempt=0; $attempt -lt 24; $attempt++) {
         try {
             $version = Invoke-RestMethod "https://$hostName/api/version" -TimeoutSec 6
-            if ($version.release -eq '2026.12.27.10') {
+            if ($version.release -eq '2026.12.28.1') {
                 Write-Host "Notebook release verified at https://$hostName/. Sync the public release files to GitHub Pages."
                 return
             }
@@ -47,6 +47,6 @@ try {
         } catch { $lastCheck = $_.Exception.Message }
         Start-Sleep 5
     }
-    throw "Worker deployed. This PC could not verify the release: $lastCheck Open https://$hostName/api/version in Chrome. Expected 2026.12.27.10."
+    throw "Worker deployed. This PC could not verify the release: $lastCheck Open https://$hostName/api/version in Chrome. Expected 2026.12.28.1."
 }
 finally { Pop-Location }

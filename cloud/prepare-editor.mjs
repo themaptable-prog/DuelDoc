@@ -10,7 +10,7 @@ const files=['history.js','note-index.js','device-notes.js','floating.js','noteb
 for(const name of files) await cp(new URL(name,root),new URL(name,site));
 // The dedicated hostname previously installed with the origin root as its identity.
 const manifest=JSON.parse(await readFile(new URL('manifest.webmanifest',root),'utf8'));
-manifest.id='/';
+manifest.id=manifest.start_url=manifest.scope='/';
 manifest.related_applications=[{platform:'webapp',url:'./manifest.webmanifest',id:'https://notebook.themaptable.com/'}];
 await writeFile(new URL('manifest.webmanifest',site),JSON.stringify(manifest,null,2)+'\n');
 const html=await readFile(new URL('index.html',root),'utf8');

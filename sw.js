@@ -1,5 +1,5 @@
 // Change the release with every app-shell update.
-const release = '2026.12.27.10';
+const release = '2026.12.28.1';
 const scope = new URL(self.registration.scope);
 const prefix = 'dual-doc:' + scope.pathname + ':';
 const cacheName = prefix + release;
@@ -7,9 +7,11 @@ const shell = ['index.html', 'history.js', 'note-index.js', 'device-notes.js', '
 // Cloudflare redirects .html to a clean path. Store the canonical response,
 // since a cached redirect can fail when Chrome replays a navigation.
 const hosted = shell.includes('account.html');
+const appId = new URL(hosted ? '/' : '/DuelDoc/',scope).href;
 const canonical = file => hosted ? ({'index.html':'','account.html':'account','approve.html':'approve'}[file] ?? file) : file;
 const urls = shell.map(file => new URL(canonical(file), scope).href);
 async function refreshShell() {
+  if (scope.href !== appId) throw Error('Unexpected Dual Doc scope.');
   const cache = await caches.open(cacheName);
   // addAll commits only when every public file succeeds. Never cache /api/.
   await cache.addAll(urls.map(url => new Request(url, { cache:'reload', credentials:'omit', redirect:'error' })));
@@ -28,7 +30,21 @@ self.addEventListener('message', event => {
       event.source?.url === new URL('repair',scope).href && event.ports[0]) {
     event.waitUntil(refreshShell().then(()=>event.ports[0].postMessage(true),()=>event.ports[0].postMessage(false)));
   }
-  if (event.data === 'APPLY_UPDATE') event.waitUntil(self.skipWaiting());
+  // Sibling apps on Pages share an origin. Accept editor commands only
+  // from this deployment's exact launch page, including the .10 updater.
+  if (!event.source?.url) return;
+  const source = new URL(event.source.url);
+  source.search = source.hash = '';
+  const editor = source.href === appId || source.href === new URL('index.html',appId).href;
+  const repair = hosted && source.href === new URL('repair',appId).href;
+  if (!editor && !repair) return;
+  if (event.data === 'DUELDOC_IDENTITY') {
+    event.ports[0]?.postMessage({app:'dueldoc',appId,scope:scope.href,release});
+  }
+  if (event.data === 'APPLY_UPDATE' ||
+      (event.data?.type === 'DUELDOC_APPLY' && event.data.appId === appId && event.data.release === release)) {
+    event.waitUntil(self.skipWaiting());
+  }
 });
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;

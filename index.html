@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
-  <title>Dual Doc v2026.12.27.10</title>
+  <title>Dual Doc v2026.12.28.1</title>
   <meta name="theme-color" content="#121212">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png">
@@ -375,6 +375,7 @@
     }
     [hidden] { display: none !important; }
     .btn:disabled { opacity: .45; cursor: default; }
+    #appSource { font-size: .84rem; overflow-wrap: anywhere; }
     #appOptions label { display: flex; align-items: center; gap: .6rem; margin: 1rem 0; }
     #appOptions .actions { display: flex; flex-wrap: wrap; gap: .4rem; }
     #btnOptions.update-ready { border-color: var(--active-color); }
@@ -586,7 +587,8 @@
     </form>
   </dialog>
   <dialog class="replace-dialog" id="appOptions" aria-labelledby="optionsTitle">
-    <h2 id="optionsTitle">App settings</h2>
+    <h2 id="optionsTitle">Dual Doc settings</h2>
+    <p id="appSource"></p>
     <label><input type="checkbox" id="showFloat" checked> Show floating fullscreen button</label>
     <div class="actions">
       <button class="btn" id="installApp">Install app</button>
