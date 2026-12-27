@@ -100,12 +100,19 @@
     state.textContent=!online?'Offline · device copies available':loading?'Connecting…':restoring?'Restoring notebook…':syncError?'Sync interrupted':
       owner?(syncing?'Syncing…':lastSync?'Last sync '+clock.format(lastSync):'Connected'):
       peer?'Account open':unlockNeeded?'Notebook locked':reconnect?'Sync paused':'On this device';
+    if(hosted && online && owner && !syncError && !syncing)state.textContent+=' · In this tab';
+    el('hostedChoice').hidden=hosted;
+    if(!hosted)el('windowGuide').textContent=owner?
+      'Keep the account window open. You can minimise it. Closing it pauses sync.':
+      peer?'Finish connecting in the account window. Keep it open to sync.':
+      reconnect?'Sync paused. Reconnect and keep the account window open.':
+      'This editor uses a separate account window for sync. You can minimise it.';
     el('accountConnect').disabled=loading || (!online && !peer);
     el('syncNow').hidden=!owner;
     el('syncNow').disabled=!!syncing || !online;
     el('syncNow').textContent=syncError?'Retry sync':'Sync now';
     el('accountConnect').textContent=loading?'Connecting…':hosted && !frame.hidden?'Hide account':
-      owner?(needsEnrollment?'Account & devices · Set up email unlock':'Account & devices'):peer?'Open account':unlockNeeded?'Unlock notebook':reconnect?'Reconnect':'Connect notebook';
+      !hosted && peer?'Show account window':owner?(needsEnrollment?'Account & devices · Set up email unlock':'Account & devices'):peer?'Open account':unlockNeeded?'Unlock notebook':reconnect?'Reconnect':hosted?'Connect notebook':'Open sync window';
   }
   function configure(){
     if(url || location.protocol==='file:')return Promise.resolve();
@@ -171,7 +178,9 @@
       notice='Account settings are unavailable. Your notebook is still connected.';
       tell(notice);connection();return;
     }
+    const lostWindow=!hosted && !!owner;
     endSession(true);
+    if(lostWindow && !dialog.open)window.dispatchEvent?.(new Event('dueldoc-sync-paused'));
     reconnect=true;notice=message;tell(notice);
     refreshIndex();render().catch(report);
     if(retry && hosted && navigator.onLine){
@@ -201,7 +210,7 @@
       peer.postMessage({type:'request',id,channelId:nonce,account:owner,operation,values},url.origin);
     });
   }
-  const closedMessage='Account window closed. Device notes are available. Reconnect to sync or open cloud notes.';
+  const closedMessage='Account window closed. Sync paused. Reconnect to sync or open cloud notes. Device copies stay here.';
   const unavailable='Could not reach the notebook. Keep editing device notes and reconnect when the connection returns.';
   async function connect(automatic=false){
     if(loading)return;
@@ -612,13 +621,16 @@
   for(const tab of tabs) tab.onclick=()=>{filter=tab.dataset.filter;expanded='';draw();};
   el('findNote').oninput=()=>{expanded='';draw();};
   el('orderNotes').onchange=draw;
-  dialog.addEventListener('close',()=>{concealBackup();pendingOpen=null;resetFilters();el('noteList').replaceChildren();tell('');});
+  dialog.addEventListener('close',()=>{
+    concealBackup();
+    if(hosted && owner){frame.hidden=true;connection();}
+    pendingOpen=null;resetFilters();el('noteList').replaceChildren();tell('');});
   async function show(notebook=false){
     if(!dialog.open) dialog.showModal();
     if(peer?.closed)pause(closedMessage);
     if(notice || syncError)tell(notice || syncError);
     // The notebook list must never launch a second window on its own.
-    if(!hosted && !peer)el('hostedChoice').hidden=false;
+    el('hostedChoice').hidden=hosted;
     if(hosted && !owner && !peer && !unlockNeeded && remembered())restoreHosted();
     el('indexBody').scrollTop=0;
     await editor.flush();await render();

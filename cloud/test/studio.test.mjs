@@ -59,3 +59,18 @@ test('phone controls, shell and local modules are packaged together',async()=>{
   assert.doesNotMatch(js,/innerHTML|window\.open\(/);
   assert.match(await source('sw.js'),/studio\.css/);
 });
+
+test('the split bar and Compare notes share controls with text alternatives',async()=>{
+  const html=await readFile(new URL('../../index.html',import.meta.url),'utf8');
+  const bar=html.split('id="divider"')[1].split('</div>')[0];
+  const options=html.split('id="pairOptions"')[1].split('</dialog>')[0];
+  for(const command of ['flip','orientation','linked','equal','lock','solo']){
+    for(const section of [bar,options]){
+      const button=section.split('<button ').find(b=>b.startsWith('type="button" data-do="'+command+'"'));
+      assert.ok(button,command);
+      assert.match(button.split('>')[0],/aria-label="[^"]+"/);
+    }
+  }
+  assert.match(bar,/id="grip"/);
+  assert.match(bar,/data-do="menu"/);
+});

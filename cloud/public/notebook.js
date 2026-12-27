@@ -60,7 +60,7 @@ window.addEventListener('message',async event=>{
 function prepareConnection(){
   if(!peerOrigin) return;
   el('connectEditor').disabled=false;
-  el('connectionHint').textContent='Allow the editor at '+peerOrigin+' to sync notes with this notebook.';
+  el('connectionHint').textContent='Allow the editor at '+peerOrigin+' to sync notes with this notebook. Keep this account window open for sync. You can minimise it.';
   if(peerOrigin===location.origin || connected) connectEditor();
 }
 function connectEditor(){
@@ -70,8 +70,8 @@ function connectEditor(){
   el('openEditor').hidden=true;
   el('returnEditor').hidden=peerOrigin===location.origin;
   el('connectionHint').textContent=peerOrigin===location.origin
-    ? 'Connected to this editor. Signing out leaves device copies available unless you choose to remove them.'
-    : 'Connected. Return to the editor to choose notes. Keep this account window open while syncing.';
+    ? 'Sync runs in this editor tab. You can hide this panel or tap Done and keep writing.'
+    : 'Keep this window open for sync. You can minimise it and return to the editor. Closing it pauses sync.';
   notify('connected',{account,emailEnabled});
 }
 el('connectEditor').onclick=connectEditor;

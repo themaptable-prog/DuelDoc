@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <title>Dual Doc v2026.12.28.3</title>
+  <title>Dual Doc v2026.12.28.4</title>
   <meta name="theme-color" content="#121212">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon-192.png">
@@ -455,6 +455,7 @@
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+<symbol id="i-equal" viewBox="0 0 24 24"><path d="M5 8h14M5 16h14"/></symbol>
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16" />
   <path d="M4 12h16" />
   <path d="M4 19h16" /></symbol>
@@ -665,7 +666,17 @@
         </div>
       </div>
 
-      <div class="strip" id="divider" hidden><button type="button" data-do="lock" aria-label="Lock reference" title="Lock reference"><svg class="ico" aria-hidden="true"><use href="#i-lock-open"/></svg></button><button type="button" data-do="solo" aria-label="Expand active note" title="Expand active note"><svg class="ico" aria-hidden="true"><use href="#i-maximize"/></svg></button><button id="grip" aria-label="Resize notes" role="separator" aria-valuemin="15" aria-valuemax="85" tabindex="0" title="Drag to resize · Tap for reply"><i></i></button><button type="button" data-do="copyReply" aria-label="Copy reply" title="Copy reply"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg></button><button type="button" data-do="menu" aria-label="Menu" title="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button></div>
+      <div class="strip" id="divider" role="group" aria-label="Split controls" hidden>
+        <button type="button" data-do="lock" aria-label="Protect reference" title="Protect reference"><svg class="ico" aria-hidden="true"><use href="#i-lock-open"/></svg></button>
+        <button type="button" data-do="solo" aria-label="Expand active note" title="Expand active note"><svg class="ico" aria-hidden="true"><use href="#i-maximize"/></svg></button>
+        <button type="button" data-do="orientation" aria-label="Place side by side" title="Place side by side"><svg class="ico" aria-hidden="true"><use href="#i-columns-2"/></svg></button>
+        <button type="button" data-do="flip" aria-label="Swap pane positions" title="Swap pane positions"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg></button>
+        <button id="grip" aria-label="Resize notes" role="separator" aria-valuemin="15" aria-valuemax="85" tabindex="0" title="Drag to resize · Tap for reply"><i></i></button>
+        <button type="button" data-do="linked" aria-label="Scroll together" title="Scroll together"><svg class="ico" aria-hidden="true"><use href="#i-unlink"/></svg></button>
+        <button type="button" data-do="equal" aria-label="Equal sizes" title="Equal sizes"><svg class="ico" aria-hidden="true"><use href="#i-equal"/></svg></button>
+        <button type="button" data-do="copyReply" aria-label="Copy reply" title="Copy reply"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg></button>
+        <button type="button" data-do="menu" aria-label="Menu" title="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      </div>
       <!-- Document Pane 2 (Hidden until Split is enabled) -->
       <div class="doc-pane hidden" id="pane2" data-doc-id="2">
         <div class="pane-header">
@@ -732,7 +743,7 @@
     </div>
   </dialog>
   <dialog class="replace-dialog" id="pairOptions"><header><h2>Compare notes</h2><button type="button" data-do="close" aria-label="Close" title="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></header><p id="pairInfo"></p>
-  <div class="menulist"><button type="button" data-do="openFirst" aria-label="Choose reference" title="Choose reference"><svg class="ico" aria-hidden="true"><use href="#i-book-open"/></svg><span>Choose reference</span></button><button type="button" data-do="openSecond" aria-label="Choose reply" title="Choose reply"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg><span>Choose reply</span></button><button type="button" data-do="swap" aria-label="Swap roles" title="Swap roles"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg><span>Swap roles</span></button><button type="button" data-do="lock" aria-label="Protect reference" title="Protect reference"><svg class="ico" aria-hidden="true"><use href="#i-lock-open"/></svg><span>Protect reference</span></button><button type="button" data-do="orientation" aria-label="Switch orientation" title="Switch orientation"><svg class="ico" aria-hidden="true"><use href="#i-columns-2"/></svg><span>Switch orientation</span></button><button type="button" data-do="linked" aria-label="Link scrolling" title="Link scrolling"><svg class="ico" aria-hidden="true"><use href="#i-link-2"/></svg><span>Link scrolling</span></button><button type="button" data-do="equal" aria-label="Equal sizes" title="Equal sizes"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>Equal sizes</span></button><button type="button" data-do="split" aria-label="View split" title="View split"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>View split</span></button><button type="button" data-do="thread" aria-label="Reply by paragraph" title="Reply by paragraph"><svg class="ico" aria-hidden="true"><use href="#i-messages-square"/></svg><span>Reply by paragraph</span></button></div></dialog>
+  <div class="menulist"><button type="button" data-do="openFirst" aria-label="Choose reference" title="Choose reference"><svg class="ico" aria-hidden="true"><use href="#i-book-open"/></svg><span>Choose reference</span></button><button type="button" data-do="openSecond" aria-label="Choose reply" title="Choose reply"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg><span>Choose reply</span></button><button type="button" data-do="flip" aria-label="Swap pane positions" title="Swap pane positions"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg><span>Swap pane positions</span></button><button type="button" data-do="solo" aria-label="Expand active note" title="Expand active note"><svg class="ico" aria-hidden="true"><use href="#i-maximize"/></svg><span>Expand active note</span></button><button type="button" data-do="swap" aria-label="Swap roles" title="Swap roles"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg><span>Swap roles</span></button><button type="button" data-do="lock" aria-label="Protect reference" title="Protect reference"><svg class="ico" aria-hidden="true"><use href="#i-lock-open"/></svg><span>Protect reference</span></button><button type="button" data-do="orientation" aria-label="Switch orientation" title="Switch orientation"><svg class="ico" aria-hidden="true"><use href="#i-columns-2"/></svg><span>Switch orientation</span></button><button type="button" data-do="linked" aria-label="Link scrolling" title="Link scrolling"><svg class="ico" aria-hidden="true"><use href="#i-link-2"/></svg><span>Link scrolling</span></button><button type="button" data-do="equal" aria-label="Equal sizes" title="Equal sizes"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>Equal sizes</span></button><button type="button" data-do="split" aria-label="View split" title="View split"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>View split</span></button><button type="button" data-do="thread" aria-label="Reply by paragraph" title="Reply by paragraph"><svg class="ico" aria-hidden="true"><use href="#i-messages-square"/></svg><span>Reply by paragraph</span></button></div></dialog>
   <dialog class="replace-dialog" id="composer"><header><h2>Reply to a message</h2><button type="button" data-do="close" aria-label="Close" title="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></header>
     <p>Paste the message below. It and your new reply will open as two device notes. Existing device notes stay in your notebook.</p>
     <textarea id="original" placeholder="Paste or type the message…" aria-label="Original message"></textarea>
@@ -754,7 +765,11 @@
     </header>
     <p id="notebookMessage" role="status"></p>
     <div id="indexBody">
-      <p id="hostedChoice" hidden>For sign-in inside the editor, use <a href="https://notebook.themaptable.com/">Dual Doc on the notebook domain</a>. Device copies stay with this address. Connect notebook here opens a separate account window for transferring older notes.</p>
+      <div id="hostedChoice" hidden>
+        <strong id="windowGuide">Keep the account window open for sync.</strong>
+        <a href="https://notebook.themaptable.com/">Use the single-tab editor</a>
+        <span>Device-only notes stay here.</span>
+      </div>
       <iframe id="accountFrame" title="Notebook account and device approval" hidden></iframe>
       <div class="library-tools">
         <input type="search" id="findNote" aria-label="Search titles and device text" placeholder="Search notes" title="Search all titles and text on this device" autocomplete="off">
@@ -1087,7 +1102,7 @@
         }
         restoreView();
         studio = mountStudio({
-          editors,panes,documents,histories,renderView,persistView,setActivePane,useDocument,canReplaceDocument,setFileBusy,
+          editors,panes,documents,histories,renderView,persistView,alignScroll,setActivePane,useDocument,canReplaceDocument,setFileBusy,
           get active(){return activeDocId},get first(){return firstDocId},get split(){return isSplit},
           get side(){return splitMode==='side'},get linked(){return syncScroll},get wrap(){return isTextWrapped},
           get dark(){return isDarkTheme},get busy(){return fileBusy},
@@ -1158,6 +1173,9 @@
         btnLayout.classList.toggle('active', splitMode === 'stack');
         btnSyncScroll.classList.toggle('hidden', !isSplit);
         btnSyncScroll.classList.toggle('active', syncScroll);
+        btnSyncScroll.setAttribute('aria-pressed', String(syncScroll));
+        btnSyncScroll.title = syncScroll ? 'Scroll independently' : 'Scroll together';
+        btnLayout.title = splitMode==='side' ? 'Stack vertically' : 'Place side by side';
         btnWrap.classList.toggle('active', isTextWrapped);
         document.body.classList.toggle('light-theme', !isDarkTheme);
         btnTheme.textContent = isDarkTheme ? '🌙' : '☀️';
@@ -1178,31 +1196,42 @@
         persistView();
       });
 
+      // Align by progress through each document, even if line wrapping differs.
+      // Ignore only the scroll event we caused. A timed lock loses fast swipes.
+      const mirrored = new WeakMap();
+      function alignScroll(id) {
+        if (!isSplit || !syncScroll) return;
+        const source = editors[id], target = editors[3-id];
+        const span = source.scrollHeight-source.clientHeight;
+        const otherSpan = target.scrollHeight-target.clientHeight;
+        if (span<=0 || otherSpan<=0) return;
+        const progress = Math.max(0, Math.min(1, source.scrollTop/span));
+        const top = progress*otherSpan;
+        if (Math.abs(target.scrollTop-top)<0.5) return;
+        target.scrollTop = top;
+        mirrored.set(target,target.scrollTop);
+      }
+      for (const id of [1,2]) {
+        const editor = editors[id];
+        editor.addEventListener('scroll', () => {
+          const last = mirrored.get(editor);
+          mirrored.delete(editor);
+          if (last !== editor.scrollTop) alignScroll(id);
+        },{passive:true});
+      }
       btnLayout.addEventListener('click', () => {
         splitMode = splitMode === 'side' ? 'stack' : 'side';
         renderView();
+        alignScroll(activeDocId);
         persistView();
       });
 
       btnSyncScroll.addEventListener('click', () => {
         syncScroll = !syncScroll;
         renderView();
+        alignScroll(activeDocId);
         persistView();
       });
-
-      // Synced Scroll Handlers
-      let isScrolling = false;
-      for (const id of [1, 2]) {
-        const editor = editors[id];
-        const other = editors[3 - id];
-        editor.addEventListener('scroll', () => {
-          const scrollRange = editor.scrollHeight - editor.clientHeight;
-          if (!isSplit || !syncScroll || isScrolling || scrollRange <= 0) return;
-          isScrolling = true;
-          other.scrollTop = (editor.scrollTop / scrollRange) * (other.scrollHeight - other.clientHeight);
-          setTimeout(() => { isScrolling = false; }, 40);
-        });
-      }
 
       // Theme & Wrap Toggles
       btnTheme.addEventListener('click', () => {

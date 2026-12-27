@@ -56,7 +56,7 @@ async function approve(share){
     signedIn=true;signal();
     if(share){await api('pair/deliver','POST',{...state.pair,box},state.account);signal();}
     if(current===token) el('status').textContent=requester?
-      'Sign-in approved. Return to your original tab. If you closed it, reopen Dual Doc here.':share?'Approved. Return to the requesting device to open your notes.':'Approved. Return to the browser that requested sign-in. It will open your synced notes if email unlock is enabled.';
+      'Sign-in approved. You can close this confirmation page and return to the original tab. If you closed the editor, reopen Dual Doc here.':share?'Approved. Close this confirmation page and return to the requesting device.':'Approved. You can close this confirmation page. Return to the browser that requested sign-in to open your notes.';
   } catch(e){
     if(current===token) el('status').textContent=signedIn?'Signed in. Open your trusted notebook and choose Approve device to finish unlocking.':e.message;
   } finally {

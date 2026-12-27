@@ -4,21 +4,21 @@
 
 If a browser still opens your notes, keep its data intact. Save important drafts and a private recovery key before updating. Use **Notebook → Account & devices → Show recovery key** when available. Never send that key to support or put it in Git.
 
-After updating, open the same notebook in that browser. Choose **Notebook → Account & devices → Enable email unlock** once. If the key only exists on paper or in your password manager, sign in and choose **Use my recovery key** first. Early browsers with non-exportable keys require the original recovery key to enrol. If those browsers can still read the notes, export copies while possible. A pre-upgrade notebook without a usable key cannot be recovered by email.
+If email unlock is already enabled, no setup is needed. Otherwise, after updating, open the same notebook in that browser. Choose **Notebook → Account & devices → Enable email unlock** once. If the key only exists on paper or in your password manager, sign in and choose **Use my recovery key** first. Early browsers with non-exportable keys require the original recovery key to enrol. If those browsers can still read the notes, export copies while possible. A pre-upgrade notebook without a usable key cannot be recovered by email.
 
-## Publish v2026.12.28.3 from the existing Windows checkout
+## Publish v2026.12.28.4 from the existing Windows checkout
 
 1. Use PowerShell 7.2 or newer, Node.js 24 or newer with npm, and your existing checkout. Keep the original private `cloud/wrangler.jsonc` and Cloudflare secrets. Review the installer in Downloads before unblocking this file.
 
 ```powershell
-$installer = Join-Path $HOME 'Downloads\Install-DuelDoc-v2026.12.28.3.ps1'
+$installer = Join-Path $HOME 'Downloads\Install-DuelDoc-v2026.12.28.4.ps1'
 Unblock-File -LiteralPath $installer
 & $installer
 ```
 
 2. Accept the proposed folder if it is your Dual Doc project. The installer tests the release and lists any unexpected differences. Use **REPLACE** only after checking those files. **LOCAL** installs just the source. **CLOUD** installs it and checks the existing Cloudflare service. Source backups are in a dated sibling directory. They do not include browser notes.
 3. Use **LOGIN** if Wrangler needs a browser sign-in. Pick the account owning dueldoc-notebook. If the local configuration is missing, **CONFIG** saves a private copy using the verified existing D1 database. A tracked private configuration stops publication. Keep it out of Git. Never replace the identity secret to repair a login.
-4. Review the dry run and pending migrations. **DEPLOY** applies pending migrations, sets up email unlock and publishes the editor and Worker. Migration 0003 adds two tables. The installer generates a separate random NOTEBOOK_WRAP_KEY in the Worker on first use only when the key table is empty. Keep the original secret. Never rotate or remove it without a key migration. Install from one workstation at a time. The deployment uses the release template with the verified database, preserves the workers.dev setting and keeps remote variables. Check [the version endpoint](https://notebook.themaptable.com/api/version) for `2026.12.28.3` and open [the branded notebook](https://notebook.themaptable.com/) in your existing Chrome profile.
+4. Review the dry run and pending migrations. **DEPLOY** applies pending migrations, sets up email unlock and publishes the editor and Worker. Migration 0003 adds two tables. The installer generates a separate random NOTEBOOK_WRAP_KEY in the Worker on first use only when the key table is empty. Keep the original secret. Never rotate or remove it without a key migration. Install from one workstation at a time. The deployment uses the release template with the verified database, preserves the workers.dev setting and keeps remote variables. Check [the version endpoint](https://notebook.themaptable.com/api/version) for `2026.12.28.4` and open [the branded notebook](https://notebook.themaptable.com/) in your existing Chrome profile.
 5. Check an existing saved note before typing **PUSH** to commit and push the public source on main, or press Enter for LayAider. If the script stops after local installation, resolve the reported issue and rerun it. The installed `Publish-Notebook.ps1` is available for subsequent Worker-only publication.
 
 ## Editor shortcuts
@@ -38,8 +38,8 @@ Open **Notebook** to find a device copy, choose what to sync or sign in. Use the
 ## Reopening the notebook
 
 - Update from **Appearance and app settings → Check for updates → Restart to update**. If the restart button is already there, use it directly. Keep your existing installation and browser site data.
-- On **notebook.themaptable.com**, the editor checks the current session on launch. With a valid login and a remembered, verified key, it opens the cloud connection directly. Account controls remain under **Account & devices**. If you see **Unlock notebook**, select **Unlock by email**. Choose **Remember me on this personal device** only on a private browser. A signed-out or expired session requires email approval.
-- On **GitHub Pages**, connect once after the upgrade. The first **Notebook** click after a subsequent restart will request the separate account window. Choose **Connect this editor**, then **Return to editor** and leave that window open for live sync. If Chrome blocks the window, allow pop-ups for the editor and retry. **Open** always lets you browse device copies without launching that window.
+- On **notebook.themaptable.com**, the editor checks the current session on launch. With a valid login and a remembered, verified key, it opens the cloud connection directly. You can hide **Account & devices**, close the email confirmation page and tap **Done** in Notebook. Keep the editor tab open for live sync. If you see **Unlock notebook**, select **Unlock by email**. Choose **Remember me on this personal device** only on a private browser. A signed-out or expired session requires email approval.
+- On **GitHub Pages**, connect once after the upgrade. Choose **Open sync window** to start a separate account window. You can minimise it. Closing it pauses sync and keeps your device copies available. Choose **Connect this editor**, then **Return to editor** and leave that window open for live sync. If Chrome blocks the window, allow pop-ups for the editor and retry. **Open** always lets you browse device copies without launching that window.
 - A title marked **Cloud only · last seen** is a temporary in-memory preview. Selecting it queues that note while reconnecting. It opens in the original pane after approval for the same account. Closing the index cancels the selection. Lock, sign-out and account changes clear previews. Previews expire after five minutes.
 - Use **Keep on device** for notes you want to read offline. Downloaded copies remain usable during reconnects. Cloud-only notes need a connection to download their contents. Each address has its own browser storage.
 
@@ -69,6 +69,10 @@ The original two-pane editor runs on both hosts. Each address has its own device
 4. Click a title to open. Use **••• → Open beside** to keep the active pane in view. The editor asks before replacing an unsaved draft in the other pane. **Pin** keeps the note at the top on this device. You can sort by recent changes or title. Older device notes may have no date until you edit them.
 5. Search checks titles and the text of downloaded notes on your device. It only checks titles for cloud-only notes. **Device** shows offline copies, **Cloud** shows the connected account’s notes, and **Review** lists waiting edits and conflicts.
 6. While connected, selected notes sync after edits, on Save, on return to the editor and periodically. **Sync now** requests a check. If another device changed the same note, use **••• → Keep edits as new cloud note** to preserve both versions. The other version becomes available to download separately.
+
+### Split controls
+
+Use the layout icon for stacked or side-by-side notes. The arrows exchange positions while preserving the reference, its lock and the reply. The chain toggles scrolling together by percentage through each document. Drag the centre grip to resize, or tap it to expand the reply. The equals sign restores a 50/50 split. Small screens move secondary controls into **Menu → Compare notes**. Use **Swap roles** there only when you want to change which note is the reference.
 
 ## Copies and privacy
 

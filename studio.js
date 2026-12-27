@@ -10,6 +10,7 @@ function mountStudio(core){
   const system=matchMedia('(prefers-color-scheme: dark)');
   let mode=valid(saved.mode,['edge','work','split','thread'],core.split?'split':'edge');
   let ref=valid(saved.ref,[1,2],core.split?core.first:3-core.active);
+  let flipped=saved.flipped===true;
   let protectedRef=saved.protectedRef===true,ratio=Math.max(15,Math.min(85,Number(saved.ratio)||43));
   let scheme=valid(saved.scheme,['dark','light','auto'],core.dark?'dark':'light');
   let palette=valid(saved.palette,['iris','mint','ember','slate'],'iris');
@@ -27,7 +28,7 @@ function mountStudio(core){
     toastTimer=setTimeout(()=>$('toast').hidden=true,2900);
   };
   function save(){
-    try{localStorage.setItem(store,JSON.stringify({mode,ref,protectedRef,ratio,scheme,palette,typeface}))}catch{}
+    try{localStorage.setItem(store,JSON.stringify({mode,ref,flipped,protectedRef,ratio,scheme,palette,typeface}))}catch{}
   }
   function theme(){
     core.dark=scheme==='auto'?system.matches:scheme==='dark';
@@ -60,6 +61,30 @@ function mountStudio(core){
     $('workspace').hidden=inThread;
     window.dispatchEvent(new Event('dueldoc-layout'));
   }
+  function splitControls(){
+    const first=flipped?reply():ref;
+    if(mode==='split'){
+      core.panes[first].style.order='0';
+      core.panes[3-first].style.order='2';
+    }
+    const layout=core.side?'Stack vertically':'Place side by side';
+    const scroll=core.linked?'Scroll independently':'Scroll together';
+    const swap=core.side?'Swap left and right':'Swap top and bottom';
+    for(const [command,title,icon] of [
+      ['orientation',layout,core.side?'rows-2':'columns-2'],
+      ['linked',scroll,core.linked?'link-2':'unlink'],
+      ['flip',swap,'arrow-left-right']
+    ]){
+      for(const b of document.querySelectorAll('[data-do="'+command+'"]')){
+        const label=b.querySelector('span');
+        if(label)label.textContent=title;
+        b.title=title;
+        b.setAttribute('aria-label',command==='linked'?'Scroll together':title);
+        if(command==='linked')b.setAttribute('aria-pressed',String(core.linked));
+        b.querySelector('use').setAttribute('href','#i-'+icon);
+      }
+    }
+  }
   function draw(){
     if(mode==='edge'&&core.split)mode='split';
     if(mode==='split'&&!core.split)mode='edge';
@@ -73,13 +98,13 @@ function mountStudio(core){
       b.querySelector('use').setAttribute('href',protectedRef?'#i-lock':'#i-lock-open');
       b.title=protectedRef?'Unlock reference':'Lock reference';b.setAttribute('aria-label',b.title);
     }
-    setRatio(ratio);refreshAccess();theme();
+    splitControls();setRatio(ratio);refreshAccess();theme();
     if(mode==='thread')drawThread();
     activeChanged();save();
   }
   function setRatio(v){
     ratio=Math.round(Math.min(85,Math.max(15,v)));
-    $('workspace').style.setProperty('--ratio',ratio+'%');
+    $('workspace').style.setProperty('--share',String(ratio/100));
     $('grip').setAttribute('aria-valuenow',ratio);
   }
   function activeChanged(){
@@ -119,7 +144,7 @@ function mountStudio(core){
       documents[core.active].library?'Device note · Manage syncing in Notebook':'Local draft · Use Notebook to keep a device note');
     $('modeHint').textContent={
       edge:'Hold the eye to peek. Tap to compare. Drag the menu to move it.',
-      split:'Drag the divider to resize. Tap its centre to focus on the reply.',
+      split:'Drag the centre to resize or tap for the reply. Arrows swap positions. The chain links scrolling.',
       thread:'Reply under each paragraph. Copy reply leaves out the original.',
       work:'Use the notebook, file controls and cursor tools together.'
     }[mode];
@@ -137,9 +162,8 @@ function mountStudio(core){
   $('docName').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
   function pairMenu(){
     $('pairInfo').textContent='Reference · '+name(ref)+'\nReply · '+name(reply());
-    for(const [key,value] of [['lock',protectedRef?'Unlock reference':'Protect reference'],['linked',core.linked?'Unlink scrolling':'Link scrolling'],['orientation',core.side?'Stack vertically':'Place side by side']]){
-      action(key,$('pairOptions')).querySelector('span').textContent=value;
-    }
+    action('lock',$('pairOptions')).querySelector('span').textContent=protectedRef?'Unlock reference':'Protect reference';
+    splitControls();
     modal('pairOptions');
   }
   function peek(){
@@ -166,21 +190,23 @@ function mountStudio(core){
   grip.onpointerdown=e=>{
     e.preventDefault();grip.setPointerCapture(e.pointerId);
     const r=$('workspace').getBoundingClientRect(),side=core.side;
+    const span=side?r.width-grip.parentElement.offsetWidth:r.height-grip.parentElement.offsetHeight;
     const start=side?e.clientX:e.clientY,was=ratio;
     let moved=false;
     grip.onpointermove=f=>{
       const delta=(side?f.clientX:f.clientY)-start;
       if(Math.abs(delta)>4)moved=true;
-      if(moved)setRatio(was+delta*100/Math.max(1,(side?r.width:r.height)-42));
+      if(moved)setRatio(was+delta*100/Math.max(1,span));
     };
     grip.onpointerup=grip.onpointercancel=f=>{
       grip.onpointerup=grip.onpointercancel=grip.onpointermove=null;save();
+      if(moved)core.alignScroll(core.active);
       if(!moved&&f.type==='pointerup')change('edge',reply());
     };
   };
   grip.onkeydown=e=>{
     if(e.key==='Enter'||e.key===' ')change('edge',reply());
-    if(e.key.startsWith('Arrow')){e.preventDefault();setRatio(ratio+(['ArrowDown','ArrowRight'].includes(e.key)?5:-5));save()}
+    if(e.key.startsWith('Arrow')){e.preventDefault();setRatio(ratio+(['ArrowDown','ArrowRight'].includes(e.key)?5:-5));core.alignScroll(core.active);save()}
   };
   // Keep the actual reply in the normal editor. Empty sections never become sent text.
   let threadData=null,writingThread=false;
@@ -293,10 +319,25 @@ function mountStudio(core){
     }
     if(k==='lock'){protectedRef=!protectedRef;if(mode==='thread')change('split');else core.renderView();toast(protectedRef?'Reference protected':'Reference editable');return}
     if(k==='quotes'){quiet=!quiet;rows.classList.toggle('quiet',quiet);action('quotes').setAttribute('aria-pressed',quiet);fitAll();return}
+    if(k==='flip'){
+      flipped=!flipped;
+      if(mode==='split'){splitControls();save();core.alignScroll(core.active)}
+      else change('split');
+      return;
+    }
     if(k==='swap'){ref=reply();return change('split',reply())}
     if(k==='pair')return pairMenu();
-    if(k==='equal'){ratio=50;return change('split')}
-    if(k==='orientation'||k==='linked'){change('split');$(k==='orientation'?'btnLayout':'btnSyncScroll').click();return}
+    if(k==='equal'){
+      setRatio(50);
+      if(mode!=='split')change('split');
+      core.alignScroll(core.active);save();return;
+    }
+    if(k==='orientation'||k==='linked'){
+      if(mode!=='split')change('split');
+      $(k==='orientation'?'btnLayout':'btnSyncScroll').click();
+      if(k==='linked')toast(core.linked?'Scrolling together':'Scrolling independently');
+      return;
+    }
     if(k==='openFirst'||k==='openSecond'){
       change('split',k==='openFirst'?ref:reply());return $('btnOpen').click();
     }
@@ -316,6 +357,7 @@ function mountStudio(core){
   $('restoreMenu').onclick=()=>doAction(zen?'zen':'menu');
   $('showFloat').addEventListener('change',()=>queueMicrotask(refreshAccess));
   window.addEventListener('dueldoc-menu',showMenu);
+  window.addEventListener('dueldoc-sync-paused',()=>toast('Sync paused · Reconnect in Notebook'));
   document.addEventListener('keydown',e=>{
     if(document.querySelector('dialog[open]'))return;
     if(e.key==='Escape'&&!$('peekLayer').hidden){closePeek();return}

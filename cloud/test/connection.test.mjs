@@ -180,3 +180,34 @@ test('selecting a preview remembers the exact note only for the same account',as
     }
   }
 });
+
+test('branded editor hides account UI and continues syncing in the same tab',async()=>{
+  const h=await harness({hosted:true});
+  h.device.dirty=false;
+  const {win,send}=await h.connect();
+  assert.equal(h.el('hostedChoice').hidden,true);
+  assert.equal(h.frame.hidden,true);
+  await h.el('accountConnect').onclick();
+  assert.equal(h.frame.hidden,false);
+  await h.el('accountConnect').onclick();
+  assert.equal(h.frame.hidden,true);
+  h.el('notebookDialog').close();
+  const sync=h.el('syncNow').onclick();await tick();
+  assert.equal(win.last.operation,'list');
+  send('response',{id:win.last.id,data:[]});
+  await sync;
+  assert.equal(h.windows.length,1);
+  assert.match(h.el('connectionState').textContent,/In this tab/);
+});
+
+test('Pages explains the sync window before connection, during sync and after closure',async()=>{
+  const h=await harness();
+  assert.equal(h.el('hostedChoice').hidden,false);
+  assert.match(h.el('windowGuide').textContent,/separate account window/);
+  const {win}=await h.connect();
+  assert.match(h.el('windowGuide').textContent,/minimise/);
+  assert.match(h.el('windowGuide').textContent,/Closing it pauses sync/);
+  win.close();h.fire(700);await tick();
+  assert.match(h.el('windowGuide').textContent,/Sync paused/);
+  assert.equal(h.el('accountConnect').textContent,'Reconnect');
+});
