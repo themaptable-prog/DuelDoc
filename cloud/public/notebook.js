@@ -3,13 +3,32 @@ import {notebookRequest,rememberedKey} from './vault-client.js';
 import {generateCode,importCode,seal,open,deviceKey} from './keys.js';
 
 import {receiver,fingerprint,receive,envelopeFor,rememberCode} from './transfer.js';
-let incoming=null, pairTimer, sharedCode=null;
+import {saveReceiver,forgetReceiver,restoreReceiver,sessionSignals} from './session.js';
+const signal=sessionSignals(()=>resume(true));
+let incoming=null, pairTimer, sharedCode=null, checkingPair=false;
+async function newReceiver(){
+  const pair=await receiver();
+  pair.print=await fingerprint(pair.request);
+  pair.until=Date.now()+600000;
+  pair.remember=el('remember').checked;
+  return pair;
+}
+function discardReceiver(){
+  const pair=incoming;
+  incoming=null;clearTimeout(pairTimer);
+  return forgetReceiver(pair);
+}
+async function saveChoice(){
+  if(!incoming)return;
+  incoming.remember=el('remember').checked;
+  if(!await saveReceiver(incoming))tell('Keep this tab open. This browser cannot save a pending device request.');
+}
 const el=id=>document.getElementById(id);
 const views=['login','pending','unlock','workspace'];
 let account=null, proof=null, key=null, busy=false, timer, view='';
 let skipRemembered=false, editorOrigin=null;
-const channelId=location.hash.slice(1);
-history.replaceState(null,'',location.pathname);
+const channelId=location.hash.slice(1) || history.state?.channelId;
+history.replaceState({channelId},'',location.pathname);
 const editor=window.opener || (window.parent!==window ? window.parent : null);
 let peerOrigin=null, connected=false;
 // Wake a throttled editor without ever sending account data to an unknown origin.
@@ -28,6 +47,7 @@ window.addEventListener('message',async event=>{
     if(view==='workspace') prepareConnection();
     return;
   }
+  if(msg.type==='conceal'){hideBackup();return;}
   if(!connected || !key || event.origin!==peerOrigin || msg.type!=='request' || msg.account!==account) return;
   const owner=account, sessionKey=key;
   try {
@@ -70,7 +90,7 @@ function show(next) {
   el('retry').hidden=true;
 }
 function clearSecrets(details={}) {
-  key=null;sharedCode=null;incoming=null;clearTimeout(pairTimer);
+  key=null;sharedCode=null;discardReceiver();hideBackup();
   el('legacyRecovery').value='';el('deviceList').replaceChildren();if(el('approvals').open) el('approvals').close();
   connected=false;notify('disconnected',details);el('connectEditor').hidden=false;
   el('returnEditor').hidden=true;el('openEditor').hidden=false;
@@ -109,48 +129,71 @@ async function validKey(candidate) {
 }
 async function enter(candidate) {
   if(incoming) vaultApi('pair/cancel','POST',{id:incoming.request.id}).catch(()=>{});
-  incoming=null;key=candidate;show('workspace');prepareConnection();tell('Notebook unlocked.');
+  await discardReceiver();
+  skipRemembered=false;
+  key=candidate;show('workspace');prepareConnection();tell('Notebook unlocked.');
+  el('backup').hidden=!sharedCode;
 }
-el('rememberPending').onchange=()=>{el('remember').checked=el('rememberPending').checked;};
+el('rememberPending').onchange=()=>{el('remember').checked=el('rememberPending').checked;saveChoice();};
+el('remember').onchange=saveChoice;
 function pending(state) {
   show('pending');el('code').textContent=state.code;
   el('pendingPrint').hidden=!incoming;
   if(incoming) el('pendingPrint').textContent='Device code · '+incoming.print;
   tell('');
-  timer=setTimeout(checkSession,document.hidden?18000:6000);
+  timer=setTimeout(checkSession,document.hidden?12000:2500);
 }
 async function checkSession() {
-  if(busy) {timer=setTimeout(checkSession,1200);return;}
+  clearTimeout(timer);
+  if(view==='workspace')return;
+  if(busy || checkingPair) {timer=setTimeout(checkSession,500);return;}
   await run(async()=>{
     try {
       const state=await api('me');
-      if(state.state==='pending') return pending(state);
       if(state.state==='signed-out') {
+        if(view==='login' && el('retry').hidden)return;
         const expired=view==='pending';clearSecrets();account=null;proof=null;
         show('login');tell(expired?'The request expired or was cancelled. You can request another link.':'');return;
       }
+      if(incoming?.request.id!==state.transfer){
+        if(incoming)await discardReceiver();
+        incoming=await restoreReceiver(state.transfer);
+        el('rememberPending').checked=el('remember').checked=!!incoming?.remember;
+      }
+      if(state.state==='pending')return pending(state);
+      const previousAccount=account;
+      const same=view==='unlock' && account===state.account && proof===state.proof;
       account=state.account;proof=state.proof;editorOrigin=state.editorOrigin;
-      showUnlock();
+      if(!same){
+        if(account!==previousAccount && view==='unlock'){
+          el('keyInput').value='';el('backedUp').checked=false;
+        }
+        showUnlock();
+      }
+      else if(!el('retry').hidden){el('retry').hidden=true;tell('');}
       if(proof && !skipRemembered) {
         const saved=await rememberedKey(account,proof);
         if(saved){sharedCode=saved.code;await enter(saved.key);}
       }
-      if(view==='unlock' && proof && incoming) {
-        showWait();schedulePoll(0);
+      if(view==='unlock' && proof){
+        if(incoming){showWait();schedulePoll(0);}
+        else if(!el('waiting').hidden)endWait('Device request ended. Request another approval.');
       }
     } catch(e) {
       tell(e.message);el('retry').hidden=false;
-      if(view==='pending') timer=setTimeout(checkSession,15000);
+      timer=setTimeout(checkSession,document.hidden?15000:5000);
     }
   });
 }
 action('emailForm','submit',async()=>{
-  incoming=await receiver();
-  incoming.print=await fingerprint(incoming.request);
-  pending(await api('start','POST',{email:el('email').value.trim(),receiver:incoming.request}));
+  const pair=await newReceiver();
+  const state=await api('start','POST',{email:el('email').value.trim(),receiver:pair.request});
+  incoming=pair;
+  pending(state);
+  await saveChoice();
 });
 action('cancel','click',async()=>{
-  await api('logout','POST',{});incoming=null;show('login');tell('Sign-in request cancelled.');
+  await api('logout','POST',{});await discardReceiver();clearSecrets();show('login');tell('Sign-in request cancelled.');
 });
 action('copyKey','click',async()=>{
   try {await navigator.clipboard.writeText(el('generated').value);tell('Notebook key copied.');}
@@ -179,6 +222,7 @@ async function unlockWithCode(candidate,code) {
   let deviceSaved=true;
   if(remember) {try{await deviceKey(account,'put',await rememberCode(account,code));}catch{deviceSaved=false;}}
   await enter(candidate);
+  if(remember && deviceSaved) signal();
   if(!deviceSaved) tell('Unlocked for this tab. This browser could not remember the key.');
 }
 function showWait() {
@@ -187,14 +231,15 @@ function showWait() {
   el('pairStatus').textContent='Waiting for approval… Keep this page open.';
 }
 function endWait(message) {
-  incoming=null;clearTimeout(pairTimer);el('waiting').hidden=true;el('startPair').hidden=false;tell(message);
+  discardReceiver();el('waiting').hidden=true;el('startPair').hidden=false;tell(message);
 }
-function schedulePoll(ms=4500) {
+function schedulePoll(ms=document.hidden?12000:2500) {
   clearTimeout(pairTimer);pairTimer=setTimeout(pollPair,ms);
 }
 async function pollPair() {
-  if(view!=='unlock' || !incoming) return;
+  if(view!=='unlock' || !incoming || checkingPair) return;
   if(busy){schedulePoll();return;}
+  checkingPair=true;
   const pendingDevice=incoming;
   const active=()=>view==='unlock' && incoming===pendingDevice;
   try {
@@ -202,7 +247,7 @@ async function pollPair() {
     if(!active()) return;
     if(busy){schedulePoll();return;}
     if(row.id!==pendingDevice.request.id) return endWait('This device request expired or was replaced. Request another approval.');
-    if(!row.box){schedulePoll();return;}
+    if(!row.box){el('pairStatus').textContent='Waiting for approval…';schedulePoll();return;}
     await run(async()=>{
       try {
         const code=await receive(pendingDevice,account,row.box);
@@ -216,13 +261,14 @@ async function pollPair() {
     });
   } catch(e){
     if(!active()) return;
-    if(e.status===401) return endWait('Your session expired. Reload and sign in again.');
-    el('pairStatus').textContent='Waiting for a connection. Retrying…';schedulePoll(8000);
-  }
+    if(e.status===401){timer=setTimeout(checkSession,0);return;}
+    el('pairStatus').textContent='Waiting for a connection. Retrying…';schedulePoll(5000);
+  } finally {checkingPair=false;}
 }
 action('startPair','click',async()=>{
-  incoming=await receiver();incoming.print=await fingerprint(incoming.request);
-  await vaultApi('pair/request','POST',incoming.request);showWait();schedulePoll();
+  const pair=await newReceiver();
+  await vaultApi('pair/request','POST',pair.request);
+  incoming=pair;showWait();await saveChoice();schedulePoll();
 });
 action('cancelPair','click',async()=>{
   if(incoming) await vaultApi('pair/cancel','POST',{id:incoming.request.id});
@@ -258,7 +304,7 @@ action('enableShare','submit',async()=>{
     const candidate=await importCode(code);
     if(!await validKey(candidate)) throw Error('This recovery key does not match your notebook.');
     if(el('rememberUpgrade').checked) await deviceKey(account,'put',await rememberCode(account,code));
-    sharedCode=code;el('legacyRecovery').value='';await listDevices();
+    sharedCode=code;el('backup').hidden=false;el('legacyRecovery').value='';await listDevices();
   }catch(e){el('deviceStatus').textContent=e.message;}
 });
 async function forget() {
@@ -288,12 +334,29 @@ action('logout','click',async()=>{
   tell((forgotten?'Signed out.':'Signed out. Browser storage could not confirm removal of the remembered key.')+
     (revisions?' Check the editor for the device removal summary.':''));
 });
-el('retry').onclick=checkSession;
-window.addEventListener('pagehide',()=>notify('leaving'));
-window.addEventListener('pageshow',event=>{if(event.persisted) location.reload();});
-function resume() {
-  if((view==='pending' || !el('retry').hidden) && !document.hidden){clearTimeout(timer);checkSession();}
+let backupTimer;
+function hideBackup(){
+  clearTimeout(backupTimer);
+  el('backupKey').value='';
+  if(el('backupDialog').open)el('backupDialog').close();
 }
-window.addEventListener('online',resume);
-document.addEventListener('visibilitychange',resume);
+el('backup').onclick=()=>{
+  if(view!=='workspace' || !sharedCode)return;
+  el('backupKey').value=sharedCode;
+  el('backupDialog').showModal();
+  backupTimer=setTimeout(hideBackup,60000);
+};
+el('backupDialog').addEventListener('close',hideBackup);
+el('retry').onclick=checkSession;
+window.addEventListener('pagehide',event=>{hideBackup();if(!event.persisted)notify('leaving');});
+function resume(force=false) {
+  if(document.hidden){hideBackup();return;}
+  if(view==='workspace')return;
+  if(force || view==='pending' || !el('retry').hidden || !view)checkSession();
+  else if(view==='unlock' && incoming)schedulePoll(0);
+}
+window.addEventListener('pageshow',event=>{if(event.persisted)resume(true);});
+window.addEventListener('online',()=>resume(true));
+window.addEventListener('focus',()=>resume());
+document.addEventListener('visibilitychange',()=>resume(true));
 checkSession();

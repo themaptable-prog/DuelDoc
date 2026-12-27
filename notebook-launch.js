@@ -68,13 +68,18 @@
         connected(restored.account,restored.request);
         return;
       }
+      if(restored.state==='pending' || restored.state==='pairing'){
+        // Reattach the account client while a short-lived request is live.
+        if(!dialog.open)dialog.showModal();
+        await connect();
+        return;
+      }
       const previouslyConnected=remembered();
       forgetList();pendingOpen=null;
       unlockNeeded=restored.state==='unlock';
       reconnect=previouslyConnected && !unlockNeeded;
       if(restored.state==='signed-out')rememberConnection(false);
       notice=unlockNeeded?'Unlock your notebook to open cloud notes. Device copies are available.':
-        restored.state==='pending'?'Open your account to finish signing in.':
         previouslyConnected?'Sign in to resume syncing. Your device notes are available.':'';
       tell(notice);refreshIndex();
     } catch {
@@ -140,6 +145,9 @@
     if(filter==='cloud')filter='all';
     expanded='';
   }
+  function concealBackup(){
+    if(hosted && peer && nonce)peer.postMessage({type:'conceal',channelId:nonce},url.origin);
+  }
   function detach(){
     clearInterval(greeting);clearTimeout(timeout);clearTimeout(retryTimer);
     nonce='';peer=null;loading=false;ready=false;
@@ -188,7 +196,7 @@
     if(loading)return;
     cancelRestore();
     if(peer && !peer.closed){
-      if(hosted){frame.hidden=!frame.hidden;el('indexBody').scrollTop=0;connection();}
+      if(hosted){if(!frame.hidden)concealBackup();frame.hidden=!frame.hidden;el('indexBody').scrollTop=0;connection();}
       else peer.focus();
       return;
     }
@@ -210,12 +218,14 @@
         if(!url)return pause('Could not load the notebook address. Reconnect to try again.');
       }
       const target=new URL('/account',url);
-      // Check reachability without cookies before navigating a visible window.
-      // A cross-origin opaque result still needs a verified ready message below.
-      const probe=await fetch(target,{method:'HEAD',credentials:'omit',mode:'no-cors',
-        cache:'no-store',signal:AbortSignal.timeout(6500)});
-      if(nonce!==attempt)return;
-      if(probe.type!=='opaque' && !probe.ok)throw Error('Account unavailable');
+      // Only a Pages popup needs a reachability probe. A failed HEAD
+      // would otherwise block the hosted, offline-capable account page.
+      if(!hosted){
+        const probe=await fetch(target,{method:'HEAD',credentials:'omit',mode:'no-cors',
+          cache:'no-store',signal:AbortSignal.timeout(6500)});
+        if(nonce!==attempt)return;
+        if(probe.type!=='opaque' && !probe.ok)throw Error('Account unavailable');
+      }
       target.hash=attempt;
       if(hosted){
         frame.hidden=true;frame.src=target.href;peer=frame.contentWindow;
@@ -226,7 +236,7 @@
       const ping=()=>{
         if(nonce!==attempt)return;
         if(!peer || peer.closed)return pause(closedMessage);
-        if(!owner)peer.postMessage({type:'hello',channelId:attempt},url.origin);
+        if(!ready || (!hosted && !owner))peer.postMessage({type:'hello',channelId:attempt},url.origin);
       };
       greeting=setInterval(ping,700);
       // An account load can finish before the first timer tick in a background tab.
@@ -250,13 +260,21 @@
   window.addEventListener('message',event=>{
     const msg=event.data;
     if(!peer || !url || event.origin!==url.origin || event.source!==peer || !msg)return;
-    if(msg.type==='awake' && loading){
+    if(msg.type==='awake'){
       peer.postMessage({type:'hello',channelId:nonce},url.origin);
       return;
     }
     if(msg.channelId!==nonce)return;
     if(msg.type==='ready'){acknowledge();return;}
     if(msg.type==='leaving'){
+      if(hosted){
+        // A frame reload retains its WindowProxy. Give it a chance to
+        // complete a new handshake before tearing down the connection.
+        if(owner && !direct)endSession(true);
+        ready=false;loading=true;refreshIndex();clearTimeout(timeout);
+        timeout=setTimeout(()=>{if(!ready)pause(unavailable,true);},10000);
+        return;
+      }
       if(!owner && !lastAccount){detach();notice='';tell('');connection();return;}
       pause(hosted?unavailable:closedMessage,hosted);return;
     }
@@ -562,7 +580,7 @@
   for(const tab of tabs) tab.onclick=()=>{filter=tab.dataset.filter;expanded='';draw();};
   el('findNote').oninput=()=>{expanded='';draw();};
   el('orderNotes').onchange=draw;
-  dialog.addEventListener('close',()=>{pendingOpen=null;resetFilters();el('noteList').replaceChildren();tell('');});
+  dialog.addEventListener('close',()=>{concealBackup();pendingOpen=null;resetFilters();el('noteList').replaceChildren();tell('');});
   async function show(notebook=false){
     if(!dialog.open) dialog.showModal();
     if(peer?.closed)pause(closedMessage);
@@ -629,6 +647,12 @@
     if(owner)synchronize().catch(report);
     else if(hosted && !peer && (reconnect || remembered()))restoreHosted();
   });
+  if(hosted){
+    try{
+      const wake=new BroadcastChannel('dueldoc-session-v1');
+      wake.onmessage=()=>{if(!peer && !owner && unlockNeeded)restoreHosted();};
+    }catch{}
+  }
   window.addEventListener('pageshow',event=>{
     if(!event.persisted)return;
     if(peer?.closed)pause(closedMessage);

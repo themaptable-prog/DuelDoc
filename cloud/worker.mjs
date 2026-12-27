@@ -1,4 +1,5 @@
 import {sendApproval,MailFailure} from './gmail.mjs';
+const release = '2026.12.27.10';
 const cookieName = '__Host-dueldoc';
 const encoder = new TextEncoder();
 const emailPattern = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/;
@@ -108,7 +109,7 @@ async function start(req, env, now, origin, mailer) {
   const inserts=[stmt(env.DB,'INSERT INTO requests VALUES (?,?,?,?,?)',deviceHash,await digest(approval),account,code,now+600)];
   if(receiver) inserts.push(transferStatement(env.DB,deviceHash,account,receiver,now));
   await env.DB.batch(inserts);
-  const link = origin + '/approve.html#' + approval;
+  const link = origin + '/approve#' + approval;
   try {
     await sendApproval(env.GMAIL_SENDER_OAUTH,email,link,mailer);
   } catch (error) {
@@ -120,7 +121,7 @@ async function start(req, env, now, origin, mailer) {
 async function api(req, env, url, mailer) {
   const path = url.pathname, method = req.method, db = env.DB;
   const now = Math.floor(Date.now()/1000);
-  if(method==='GET' && path==='/api/version') return json({release:'2026.12.27.9'});
+  if(method==='GET' && path==='/api/version') return json({release});
   if (method !== 'GET' && req.headers.get('Origin') !== url.origin) fail(403,'Open the notebook to continue.');
   if (method === 'POST' && path === '/api/start') return start(req,env,now,url.origin,mailer);
   const token = (req.headers.get('Cookie') || '').split(/;\s*/).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
@@ -134,7 +135,7 @@ async function api(req, env, url, mailer) {
       if (!row) fail(410,'This sign-in link has expired or was already used.');
       const trusted=device && await stmt(db,'SELECT 1 AS ok FROM sessions WHERE device_hash=? AND account=? AND expires>?',device,row.account,now).first();
       const pair=trusted && await stmt(db,'SELECT id,pub FROM device_transfers WHERE device_hash=? AND account=? AND expires>?',row.device_hash,row.account,now).first();
-      return json({code:row.code,...(pair?{pair,account:row.account}:{})});
+      return json({code:row.code,requester:device===row.device_hash,...(pair?{pair,account:row.account}:{})});
     }
     const [result] = await db.batch([
       stmt(db,'INSERT INTO sessions SELECT device_hash,account,? FROM requests WHERE approval_hash=? AND expires>?',now+sessionLife,hash,now),
@@ -146,15 +147,22 @@ async function api(req, env, url, mailer) {
     if (device) await db.batch(['sessions','requests','device_transfers'].map(table=>stmt(db,'DELETE FROM '+table+' WHERE device_hash=?',device)));
     return json({},200,{'Set-Cookie':cookie('',0)});
   }
-  const session = device && await stmt(db,'SELECT account FROM sessions WHERE device_hash=? AND expires>?',device,now).first();
   if (method === 'GET' && path === '/api/me') {
-    if (session) {
-      const vault = await stmt(db,'SELECT proof FROM vaults WHERE account=?',session.account).first();
-      return json({state:'signed-in',account:session.account,editorOrigin:env.EDITOR_ORIGIN,proof:vault?.proof || null});
-    }
-    const pending = device && await stmt(db,'SELECT code,expires FROM requests WHERE device_hash=? AND expires>?',device,now).first();
-    return json(pending ? {state:'pending',...pending} : {state:'signed-out'});
+    // Read the session and pending request in one snapshot. Approval moves a row
+    // between these tables and must never look like a temporary sign-out.
+    const row=device && await stmt(db,`SELECT s.account,v.proof,r.code,r.expires,t.id AS transfer
+      FROM (SELECT ? AS device_hash) d
+      LEFT JOIN sessions s ON s.device_hash=d.device_hash AND s.expires>?
+      LEFT JOIN vaults v ON v.account=s.account
+      LEFT JOIN requests r ON r.device_hash=d.device_hash AND r.expires>?
+      LEFT JOIN device_transfers t ON t.device_hash=d.device_hash AND t.expires>?
+        AND t.account=COALESCE(s.account,r.account)`,device,now,now,now).first();
+    const transfer=row?.transfer ? {transfer:row.transfer} : {};
+    if(row?.account) return json({state:'signed-in',account:row.account,editorOrigin:env.EDITOR_ORIGIN,proof:row.proof,...transfer});
+    if(row?.code) return json({state:'pending',code:row.code,expires:row.expires,...transfer});
+    return json({state:'signed-out'});
   }
+  const session = device && await stmt(db,'SELECT account FROM sessions WHERE device_hash=? AND expires>?',device,now).first();
   if (!session) fail(401,'Sign in again to access your notebook.');
   const account = session.account;
   if (req.headers.get('X-Notebook-Account') !== account) fail(401,'This browser changed accounts. Reopen the notebook.');

@@ -94,7 +94,7 @@ test('late responses and previews cannot cross accounts, lock or sign-out',async
   assert.match(h.el('notebookMessage').textContent,/Signed out/);
 });
 test('a blocked popup or failed lookup leaves a working device index and a retry',async()=>{
-  for(const opts of [{blocked:true},{offline:true},{offline:true,hosted:true}]){
+  for(const opts of [{blocked:true},{offline:true}]){
     const h=await harness(opts);
     await h.el('accountConnect').onclick();await tick();
     assert.deepEqual(h.rows(),['a']);
@@ -102,6 +102,16 @@ test('a blocked popup or failed lookup leaves a working device index and a retry
     assert.equal(h.frame.hidden,true);
     if(!opts.hosted && !opts.blocked)assert.equal(h.windows[0].closed,true);
   }
+});
+test('hosted login can load its shell even if HEAD is unreachable',async()=>{
+  const h=await harness({offline:true,hosted:true});
+  await h.el('accountConnect').onclick();
+  const channelId=new URL(h.frame.src).hash.slice(1);
+  const send=type=>h.events.message({origin,source:h.frame.contentWindow,data:{type,channelId}});
+  send('ready');send('leaving');send('awake');
+  assert.equal(h.frame.contentWindow.last.channelId,channelId);
+  send('ready');assert.equal(h.frame.hidden,false);
+  assert.deepEqual(h.rows(),['a']);
 });
 test('a failed account navigation stays hidden and times out without blanking the list',async()=>{
   const h=await harness({hosted:true});

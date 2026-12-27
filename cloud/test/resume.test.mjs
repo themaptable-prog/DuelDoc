@@ -4,11 +4,13 @@ import {generateCode,importCode,seal} from '../public/keys.js';
 import {rememberCode} from '../public/transfer.js';
 import {resumeNotebook} from '../public/vault-client.js';
 
-// Cold launch has no per-tab state. Model only the read transaction used by deviceKey.
+// Cold launch has no per-tab state. Model the structured clones used by IndexedDB.
 function database(record){
   return {open(){
     const request={result:{close(){},transaction(){
-      const tx={objectStore:()=>({get:id=>({result:record.get(id)})})};
+      const tx={objectStore:()=>({get:id=>({result:structuredClone(record.get(id))}),
+        put:(v,id)=>({result:record.set(id,structuredClone(v))}),
+        delete:id=>({result:record.delete(id)})})};
       queueMicrotask(()=>tx.oncomplete());return tx;
     }}};
     queueMicrotask(()=>request.onsuccess());return request;
@@ -45,4 +47,36 @@ test('signed-out and pending launches never create an unlocked client',async t=>
   assert.deepEqual(await resumeNotebook(),{state});
   state='pending';
   assert.deepEqual(await resumeNotebook(),{state});
+});
+
+test('a reload can only resume the matching live receiver and never stores an unwrapped notebook key',async t=>{
+  const {receiver,envelopeFor,receive}=await import('../public/transfer.js');
+  const {saveReceiver,restoreReceiver,forgetReceiver}=await import('../public/session.js');
+  const before=globalThis.indexedDB;
+  t.after(()=>{if(before)globalThis.indexedDB=before;else delete globalThis.indexedDB;});
+  const records=new Map();
+  globalThis.indexedDB=database(records);
+  const pair=await receiver(),id=pair.request.id;
+  pair.until=Date.now()+600000;pair.remember=true;
+  const code=generateCode(),box=await envelopeFor(pair.request,'user-a',code);
+  assert.equal(await saveReceiver(pair),true);
+  assert.equal(await restoreReceiver(crypto.randomUUID()),null);
+  const restored=await restoreReceiver(id);
+  assert.equal(restored.remember,true);
+  assert.equal(restored.privateKey.extractable,false);
+  assert.equal(await receive(restored,'user-a',box),code);
+  assert.equal(JSON.stringify([...records]).includes(code),false);
+  await forgetReceiver(restored);
+  assert.equal(records.size,0);
+  await saveReceiver({...pair,until:Date.now()-1});
+  assert.equal(await restoreReceiver(id),null);
+  assert.equal(records.size,0);
+});
+test('a transfer resumes the account panel, without granting note access',async t=>{
+  t.mock.method(globalThis,'fetch',async (path,opts)=>{
+    assert.equal(path,'/api/me');
+    assert.equal(opts.cache,'no-store');
+    return Response.json({state:'signed-in',proof:'unverified',account:'user-a',transfer:crypto.randomUUID()});
+  });
+  assert.deepEqual(await resumeNotebook(),{state:'pairing'});
 });

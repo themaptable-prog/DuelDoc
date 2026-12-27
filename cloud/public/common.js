@@ -5,10 +5,12 @@ export async function api(path, method = 'GET', value, account) {
   let response;
   try {
     response = await fetch('/api/' + path,{method,headers,credentials:'same-origin',cache:'no-store',
-      signal:path==='me' || path.startsWith('notes')?AbortSignal.timeout(12000):undefined,
+      signal:AbortSignal.timeout(path==='start'?35000:12000),
       body:value === undefined ? undefined : JSON.stringify(value)});
   } catch { throw new Error('Connection lost. Reconnect and try again.'); }
-  const result = await response.json();
+  let result;
+  try {result=await response.json();}
+  catch {throw new Error('The notebook did not respond correctly. Check your connection and retry.');}
   if (!response.ok) {
     const err = new Error(result.error || 'Request failed.');
     err.status = response.status;

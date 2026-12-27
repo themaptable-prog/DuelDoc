@@ -7,6 +7,8 @@
   const scope = new URL('./', document.baseURI).href;
   const scriptURL = new URL('sw.js', scope).href;
   const manifestURL = new URL('manifest.webmanifest', scope).href;
+  const repair = document.getElementById('repairApp');
+  if (repair && document.querySelector('meta[name="dueldoc-worker"]')) repair.hidden = false;
   const appId = new URL(document.querySelector('meta[name="dueldoc-worker"]') ? '/' : '/DuelDoc/', scope).href;
   const ownWorker = worker => worker?.scriptURL === scriptURL;
   let installed = false;
