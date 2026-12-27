@@ -2,27 +2,23 @@
 
 ## Protect existing notes before updating
 
-If you can still read the notebook anywhere, keep that window open. Before reloading, signing out, locking, uninstalling or clearing browser storage, use that device to approve a second browser. Save any irreplaceable device copies to files. The app can keep a key for a single tab, and restarting that tab ends that access.
+If a browser still opens your notes, keep its data intact. Save important drafts and a private recovery key before updating. Use **Notebook → Account & devices → Show recovery key** when available. Never send that key to support or put it in Git.
 
-1. On the new device, sign in with the same email. Select **Trust this personal device and unlock automatically** only on a personal device. If the unlock screen already displays a device code, keep it open. Otherwise choose **Request device approval**.
-2. On the trusted device choose **Notebook → Account & devices → Approve device**. Refresh the list if needed, compare the entire device code and confirm the matching request. Check that the new device can open a cloud note.
-3. Choose **Notebook → Account & devices → Show recovery key** in an unlocked notebook and save the key in your password manager. This option appears when the browser has a shareable key. A key from an early build may only let you read the notes locally. Open and save copies while you have access.
+After updating, open the same notebook in that browser. Choose **Notebook → Account & devices → Enable email unlock** once. If the key only exists on paper or in your password manager, sign in and choose **Use my recovery key** first. Early browsers with non-exportable keys require the original recovery key to enrol. If those browsers can still read the notes, export copies while possible. A pre-upgrade notebook without a usable key cannot be recovered by email.
 
-Email verifies who can sign in. Only a trusted device with a shareable key or your recovery key can unlock an existing encrypted notebook on a new device. If both are missing, check other Chrome profiles, older notebook addresses, **Open → Device** on the original editor and previously exported files. The Worker cannot reconstruct the key.
-
-## Publish v2026.12.28.2 from the existing Windows checkout
+## Publish v2026.12.28.3 from the existing Windows checkout
 
 1. Use PowerShell 7.2 or newer, Node.js 24 or newer with npm, and your existing checkout. Keep the original private `cloud/wrangler.jsonc` and Cloudflare secrets. Review the installer in Downloads before unblocking this file.
 
 ```powershell
-$installer = Join-Path $HOME 'Downloads\Install-DuelDoc-v2026.12.28.2.ps1'
+$installer = Join-Path $HOME 'Downloads\Install-DuelDoc-v2026.12.28.3.ps1'
 Unblock-File -LiteralPath $installer
 & $installer
 ```
 
 2. Accept the proposed folder if it is your Dual Doc project. The installer tests the release and lists any unexpected differences. Use **REPLACE** only after checking those files. **LOCAL** installs just the source. **CLOUD** installs it and checks the existing Cloudflare service. Source backups are in a dated sibling directory. They do not include browser notes.
 3. Use **LOGIN** if Wrangler needs a browser sign-in. Pick the account owning dueldoc-notebook. If the local configuration is missing, **CONFIG** saves a private copy using the verified existing D1 database. A tracked private configuration stops publication. Keep it out of Git. Never replace the identity secret to repair a login.
-4. Review the dry run and pending migrations. **DEPLOY** applies pending migrations and publishes the editor and Worker. The deployment uses the release template with the verified database, preserves the workers.dev setting and keeps remote variables. Check [the version endpoint](https://notebook.themaptable.com/api/version) for `2026.12.28.2` and open [the branded notebook](https://notebook.themaptable.com/) in your existing Chrome profile.
+4. Review the dry run and pending migrations. **DEPLOY** applies pending migrations, sets up email unlock and publishes the editor and Worker. Migration 0003 adds two tables. The installer generates a separate random NOTEBOOK_WRAP_KEY in the Worker on first use only when the key table is empty. Keep the original secret. Never rotate or remove it without a key migration. Install from one workstation at a time. The deployment uses the release template with the verified database, preserves the workers.dev setting and keeps remote variables. Check [the version endpoint](https://notebook.themaptable.com/api/version) for `2026.12.28.3` and open [the branded notebook](https://notebook.themaptable.com/) in your existing Chrome profile.
 5. Check an existing saved note before typing **PUSH** to commit and push the public source on main, or press Enter for LayAider. If the script stops after local installation, resolve the reported issue and rerun it. The installed `Publish-Notebook.ps1` is available for subsequent Worker-only publication.
 
 ## Editor shortcuts
@@ -42,14 +38,14 @@ Open **Notebook** to find a device copy, choose what to sync or sign in. Use the
 ## Reopening the notebook
 
 - Update from **Appearance and app settings → Check for updates → Restart to update**. If the restart button is already there, use it directly. Keep your existing installation and browser site data.
-- On **notebook.themaptable.com**, the editor checks the current session on launch. With a valid login and a remembered, verified key, it opens the cloud connection directly. Account controls remain under **Account & devices**. If you see **Unlock notebook**, approve from a trusted device or use your recovery key. Choose **Remember the key on this device** only on a personal browser. A signed-out or expired session requires email approval.
+- On **notebook.themaptable.com**, the editor checks the current session on launch. With a valid login and a remembered, verified key, it opens the cloud connection directly. Account controls remain under **Account & devices**. If you see **Unlock notebook**, select **Unlock by email**. Choose **Remember me on this personal device** only on a private browser. A signed-out or expired session requires email approval.
 - On **GitHub Pages**, connect once after the upgrade. The first **Notebook** click after a subsequent restart will request the separate account window. Choose **Connect this editor**, then **Return to editor** and leave that window open for live sync. If Chrome blocks the window, allow pop-ups for the editor and retry. **Open** always lets you browse device copies without launching that window.
 - A title marked **Cloud only · last seen** is a temporary in-memory preview. Selecting it queues that note while reconnecting. It opens in the original pane after approval for the same account. Closing the index cancels the selection. Lock, sign-out and account changes clear previews. Previews expire after five minutes.
 - Use **Keep on device** for notes you want to read offline. Downloaded copies remain usable during reconnects. Cloud-only notes need a connection to download their contents. Each address has its own browser storage.
 
 ### Release check
 
-After confirming your recovery key is backed up, close every editor and account window. Relaunch the same installed app. Open one downloaded copy, then open a cloud-only note. Check that edits sync and the list still has one entry per linked pair. Repeat with networking disabled for the downloaded copy. No new database migration, app ID or sender configuration is needed for this Dual Doc release.
+After confirming your recovery key is backed up, close every editor and account window. Relaunch the same installed app. Open one downloaded copy, then open a cloud-only note. Check that edits sync and the list still has one entry per linked pair. Repeat with networking disabled for the downloaded copy. The app ID and sender are unchanged.
 
 ## Separate Chrome installations for Dual Doc and Queuevid
 
@@ -84,11 +80,10 @@ The original two-pane editor runs on both hosts. Each address has its own device
 
 ## Open an existing notebook on another device
 
-1. Open Notebook in the editor and start sign-in on the new device. Leave the requesting tab open. Select **Trust this personal device and unlock automatically** if this is a personal browser you want to use for future approvals.
-2. Open the email anywhere. If the approving browser already remembers this notebook on the same hostname, compare both codes and choose **Sign in and unlock**. The requesting device opens the notebook automatically.
-3. If the email offers **Approve sign-in**, compare the sign-in code and approve. Then open your notebook in an already unlocked browser, choose **Notebook → Account & devices → Approve device**, and select and confirm the code displayed on the new device. This also works from the old Worker address when moving to the branded one. If no device code appears or it expires, choose **Request device approval** to get a fresh code.
-
-A development build may have remembered a key that its browser cannot export. To enable sharing from that browser, enter the saved recovery key there once. The new device receives the key through the encrypted transfer. If all trusted devices are unavailable, use the saved recovery key to unlock a new one. First-time notebook owners should keep that recovery key in their password manager.
+1. Open **Notebook → Connect notebook** or **Unlock notebook → Unlock by email**. Enter the email used to sync these notes. New notebooks use email unlock by default.
+2. Open the email in any browser and approve only if the code matches the original request. Return to the requesting browser. The email reader never receives the notebook key. Verification and unlock do not require another device.
+3. Select your synced note. If you choose **Remember me on this personal device**, that browser can reopen the notebook during its session. For a temporary login request a fresh email after closing or reloading the editor. Downloaded device copies remain available locally.
+4. As a backup, you can use your recovery key or choose **Request device approval** and select the matching request from **Account & devices → Approve device** on a trusted browser.
 
 ## Set up the Gmail sender on a fresh installation
 
@@ -130,9 +125,9 @@ npx --yes wrangler@4 deploy
 
 ## What is stored
 
-The notebook uses browser Web Crypto AES-256-GCM. Each title and body has a fresh random IV per encryption. Authenticated context binds it to the account, note ID, revision and field. Browsers encrypt the notebook key for each requesting device using its temporary RSA-OAEP public key. The Worker relays the encrypted key. The receiving browser holds the private key in tab memory. When you choose to remember a notebook, IndexedDB stores the recovery key encrypted with a browser-local, non-exportable AES key. Explicit Lock and Sign out remove it for that account in the current browser. Other already-unlocked tabs or devices should also be locked individually.
+The notebook uses browser Web Crypto AES-256-GCM. Each title and body has a fresh random IV per encryption. Authenticated context binds it to the account, note ID, revision and field. For optional backup pairing, browsers encrypt the notebook key for each requesting device using its temporary RSA-OAEP public key. The Worker relays the encrypted key. The receiving browser holds the private key in tab memory. When you choose to remember a notebook, IndexedDB stores the recovery key encrypted with a browser-local, non-exportable AES key. Explicit Lock and Sign out remove it for that account in the current browser. Other already-unlocked tabs or devices should also be locked individually.
 
-The Worker sees the email address when sending a link. D1 retains a keyed account identifier, hashed device and approval tokens, encrypted note fields, note IDs, revision numbers, times and rate counters. Each device transfer stores a temporary public key and, after approval, an encrypted envelope. Requests expire after ten minutes. Email ownership grants a session. Reading the notes also requires the notebook key. Losing all copies of the key loses access to the saved content. No password-reset email can recover that key.
+The Worker sees the email address when sending a link. D1 retains a keyed account identifier, hashed device and approval tokens, encrypted note fields, note IDs, revision numbers, times and rate counters. Each device transfer stores a temporary public key and, after approval, an encrypted envelope. Requests expire after ten minutes. For enrolled notebooks, a freshly approved email grants one unlock to the requesting browser for up to ten minutes. The Worker receives the notebook key over HTTPS during setup, checks the existing proof and stores it in D1 encrypted with AES-GCM under a separate Worker secret. It can decrypt this key. This is service-assisted encryption. Control of the mailbox or the service can give access to enrolled notes. Neither the key nor any note appears in the email. Older notebooks keep their existing client-only keys until the owner opts in.
 
 Unlinked editor drafts use the original local storage. Device library notes use IndexedDB with a browser-local non-exportable AES-GCM key. A pane restored with a library note stores its reference in the old draft slot. The title and text of the linked note are saved in the encrypted device library. Local libraries are specific to each browser profile and site address. The cloud account and encrypted notes are shared across both addresses.
 

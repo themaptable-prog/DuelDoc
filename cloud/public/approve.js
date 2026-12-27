@@ -22,7 +22,7 @@ async function readLink(){
     if(current!==token) return;
     requester=state.requester===true;
     el('code').textContent=state.code;el('approve').hidden=false;
-    el('status').textContent='Compare the sign-in code with the requesting device. Approve only your own request.';
+    el('status').textContent='Only approve if you requested this sign-in and the code matches. Approval can give that browser access to your notes.';
     if(!state.pair) return;
     const saved=await deviceKey(state.account,'get').catch(()=>null);
     if(!saved?.local || current!==token) return;
@@ -56,7 +56,7 @@ async function approve(share){
     signedIn=true;signal();
     if(share){await api('pair/deliver','POST',{...state.pair,box},state.account);signal();}
     if(current===token) el('status').textContent=requester?
-      'Sign-in approved. Return to your original tab. If you closed it, reopen Dual Doc here.':share?'Approved. Return to the requesting device to open your notes.':'Sign-in approved. Return to the requesting screen. If it still needs a key, choose Approve device on a trusted notebook.';
+      'Sign-in approved. Return to your original tab. If you closed it, reopen Dual Doc here.':share?'Approved. Return to the requesting device to open your notes.':'Approved. Return to the browser that requested sign-in. It will open your synced notes if email unlock is enabled.';
   } catch(e){
     if(current===token) el('status').textContent=signedIn?'Signed in. Open your trusted notebook and choose Approve device to finish unlocking.':e.message;
   } finally {

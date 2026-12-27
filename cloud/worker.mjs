@@ -1,5 +1,6 @@
+import {importCode,seal,open} from './public/keys.js';
 import {sendApproval,MailFailure} from './gmail.mjs';
-const release = '2026.12.28.2';
+const release = '2026.12.28.3';
 const cookieName = '__Host-dueldoc';
 const encoder = new TextEncoder();
 const emailPattern = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/;
@@ -86,8 +87,69 @@ async function transferApi(path, method, req, db, device, account, now) {
   }
   fail(404,'Page not found.');
 }
+// The KEK lives only in a separate Worker secret. No account identifier, cookie
+// or email token is key material. Bind each envelope to the immutable vault proof.
+async function wrappingKey(env){
+  if(!/^[0-9a-f]{64}$/i.test(env.NOTEBOOK_WRAP_KEY || ''))
+    fail(503,'Email unlock needs the original Worker wrapping secret. Use recovery options.');
+  return importCode(env.NOTEBOOK_WRAP_KEY);
+}
+async function verifyKey(account,proof,code){
+  try {
+    if(typeof code==='string' && await open(await importCode(code),[account,'vault'],proof)==='DuelDoc notebook v1')return;
+  } catch {}
+  fail(400,'This key does not match the existing notebook.');
+}
+async function wrap(env,account,proof,code){
+  await verifyKey(account,proof,code);
+  return seal(await wrappingKey(env),[account,'email-unlock',proof],code);
+}
+async function emailApi(path,req,env,device,account,now){
+  if(req.method!=='POST')fail(405,'Use the notebook sign-in form.');
+  const db=env.DB;
+  const input=await readJSON(req,800);
+  if(path==='finish'){
+    await stmt(db,'DELETE FROM email_access WHERE device_hash=? AND account=?',device,account).run();
+    return json({});
+  }
+  const current=await stmt(db,`SELECT v.proof,k.wrapped FROM vaults v
+    LEFT JOIN email_keys k ON k.account=v.account WHERE v.account=?`,account).first();
+  if(path==='enable'){
+    if(!current)fail(404,'Open your existing notebook first.');
+    // Explicit opt-in by a holder of the current key. Never overwrite a stored key.
+    const wrapped=await wrap(env,account,current.proof,input.code);
+    const saved=await stmt(db,'INSERT OR IGNORE INTO email_keys(account,wrapped) VALUES (?,?)',account,wrapped).run();
+    if(!saved.meta.changes)fail(409,'Email unlock is already set up. Reopen your account.');
+    return json({enabled:true});
+  }
+  const grant=await stmt(db,`SELECT 1 AS ok FROM email_access WHERE device_hash=? AND account=?
+    AND approved=1 AND expires>?`,device,account,now).first();
+  if(!grant)fail(403,'Request a fresh email link to unlock this browser.');
+  if(path==='create'){
+    if(current)fail(409,'A notebook already exists. Reopen it instead.');
+    if(!envelope(input.proof,300))fail(400,'Invalid notebook proof.');
+    const wrapped=await wrap(env,account,input.proof,input.code);
+    // Both writes succeed or neither. Never create a proof without a usable envelope.
+    await db.batch([
+      stmt(db,'INSERT INTO vaults(account,proof) VALUES (?,?)',account,input.proof),
+      stmt(db,'INSERT INTO email_keys(account,wrapped) VALUES (?,?)',account,wrapped)]);
+    return json({enabled:true},201);
+  }
+  if(path!=='unlock')fail(404,'Page not found.');
+  if(!current?.wrapped)fail(409,'Enable email unlock from your original notebook first.');
+  const key=await wrappingKey(env);
+  let code;
+  try{
+    code=await open(key,[account,'email-unlock',current.proof],current.wrapped);
+    await verifyKey(account,current.proof,code);
+  }catch{fail(503,'Unable to verify the saved key. Use recovery options. Your original notebook is unchanged.');}
+  // Consume the grant atomically. A lost response needs a fresh link.
+  const used=await stmt(db,'DELETE FROM email_access WHERE device_hash=? AND account=? AND approved=1 AND expires>?',device,account,now).run();
+  if(!used.meta.changes)fail(403,'This browser already used that approval. Request another email.');
+  return json({code});
+}
 async function start(req, env, now, origin, mailer) {
-  const {email: input, receiver} = await readJSON(req, 2200);
+  const {email: input, receiver, emailUnlock} = await readJSON(req, 2200);
   if(receiver) validateReceiver(receiver);
   const email = typeof input === 'string' ? input.trim().toLowerCase() : '';
   if (email.length > 254 || /[\x00-\x1f\x7f]/.test(email) || !emailPattern.test(email)) fail(400,'Enter a valid email address.');
@@ -107,13 +169,15 @@ async function start(req, env, now, origin, mailer) {
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6,'0');
   const deviceHash = await digest(device);
   const inserts=[stmt(env.DB,'INSERT INTO requests VALUES (?,?,?,?,?)',deviceHash,await digest(approval),account,code,now+600)];
+  if(emailUnlock===true) inserts.push(stmt(env.DB,
+    'INSERT INTO email_access(device_hash,account,expires) VALUES (?,?,?)',deviceHash,account,now+600));
   if(receiver) inserts.push(transferStatement(env.DB,deviceHash,account,receiver,now));
   await env.DB.batch(inserts);
   const link = origin + '/approve#' + approval;
   try {
     await sendApproval(env.GMAIL_SENDER_OAUTH,email,link,mailer);
   } catch (error) {
-    await env.DB.batch(['requests','device_transfers'].map(t=>stmt(env.DB,'DELETE FROM '+t+' WHERE device_hash=?',deviceHash)));
+    await env.DB.batch(['requests','device_transfers','email_access'].map(t=>stmt(env.DB,'DELETE FROM '+t+' WHERE device_hash=?',deviceHash)));
     fail(503, error instanceof MailFailure ? error.message : 'Gmail could not send the message. Reference: MAIL-INTERNAL');
   }
   return json({state:'pending',code,expires:now+600},202,{'Set-Cookie':cookie(device,sessionLife)});
@@ -121,7 +185,7 @@ async function start(req, env, now, origin, mailer) {
 async function api(req, env, url, mailer) {
   const path = url.pathname, method = req.method, db = env.DB;
   const now = Math.floor(Date.now()/1000);
-  if(method==='GET' && path==='/api/version') return json({release});
+  if(method==='GET' && path==='/api/version') return json({release,emailUnlockConfigured:/^[0-9a-f]{64}$/i.test(env.NOTEBOOK_WRAP_KEY || '')});
   if (method !== 'GET' && req.headers.get('Origin') !== url.origin) fail(403,'Open the notebook to continue.');
   if (method === 'POST' && path === '/api/start') return start(req,env,now,url.origin,mailer);
   const token = (req.headers.get('Cookie') || '').split(/;\s*/).find(v=>v.startsWith(cookieName+'='))?.slice(cookieName.length+1);
@@ -139,26 +203,32 @@ async function api(req, env, url, mailer) {
     }
     const [result] = await db.batch([
       stmt(db,'INSERT INTO sessions SELECT device_hash,account,? FROM requests WHERE approval_hash=? AND expires>?',now+sessionLife,hash,now),
+      stmt(db,`UPDATE email_access SET approved=1,expires=?
+        WHERE device_hash=(SELECT device_hash FROM requests WHERE approval_hash=? AND expires>?) AND expires>?`,
+        now+600,hash,now,now),
       stmt(db,'DELETE FROM requests WHERE approval_hash=?',hash)]);
     if (!result.meta.changes) fail(410,'This sign-in link has expired or was already used.');
     return json({approved:true});
   }
   if (method === 'POST' && path === '/api/logout') {
-    if (device) await db.batch(['sessions','requests','device_transfers'].map(table=>stmt(db,'DELETE FROM '+table+' WHERE device_hash=?',device)));
+    if (device) await db.batch(['sessions','requests','device_transfers','email_access'].map(table=>stmt(db,'DELETE FROM '+table+' WHERE device_hash=?',device)));
     return json({},200,{'Set-Cookie':cookie('',0)});
   }
   if (method === 'GET' && path === '/api/me') {
     // Read the session and pending request in one snapshot. Approval moves a row
     // between these tables and must never look like a temporary sign-out.
-    const row=device && await stmt(db,`SELECT s.account,v.proof,r.code,r.expires,t.id AS transfer
+    const row=device && await stmt(db,`SELECT s.account,v.proof,r.code,r.expires,t.id AS transfer,
+      k.account AS enrolled,g.approved AS fresh
       FROM (SELECT ? AS device_hash) d
       LEFT JOIN sessions s ON s.device_hash=d.device_hash AND s.expires>?
       LEFT JOIN vaults v ON v.account=s.account
+      LEFT JOIN email_keys k ON k.account=s.account
+      LEFT JOIN email_access g ON g.device_hash=d.device_hash AND g.account=s.account AND g.approved=1 AND g.expires>?
       LEFT JOIN requests r ON r.device_hash=d.device_hash AND r.expires>?
       LEFT JOIN device_transfers t ON t.device_hash=d.device_hash AND t.expires>?
-        AND t.account=COALESCE(s.account,r.account)`,device,now,now,now).first();
+        AND t.account=COALESCE(s.account,r.account)`,device,now,now,now,now).first();
     const transfer=row?.transfer ? {transfer:row.transfer} : {};
-    if(row?.account) return json({state:'signed-in',account:row.account,editorOrigin:env.EDITOR_ORIGIN,proof:row.proof,...transfer});
+    if(row?.account) return json({state:'signed-in',account:row.account,editorOrigin:env.EDITOR_ORIGIN,proof:row.proof,emailUnlock:!!row.enrolled,freshEmail:!!row.fresh,...transfer});
     if(row?.code) return json({state:'pending',code:row.code,expires:row.expires,...transfer});
     return json({state:'signed-out'});
   }
@@ -166,6 +236,7 @@ async function api(req, env, url, mailer) {
   if (!session) fail(401,'Sign in again to access your notebook.');
   const account = session.account;
   if (req.headers.get('X-Notebook-Account') !== account) fail(401,'This browser changed accounts. Reopen the notebook.');
+  if (path.startsWith('/api/email/')) return emailApi(path.slice(11),req,env,device,account,now);
   if (path.startsWith('/api/pair/')) return transferApi(path.slice(10),method,req,db,device,account,now);
   if (path === '/api/vault' && method === 'POST') {
     const {proof} = await readJSON(req,500);
@@ -236,6 +307,6 @@ export default {
   fetch: (req,env) => handle(req,env),
   async scheduled(_,env) {
     const now = Math.floor(Date.now()/1000);
-    await env.DB.batch(['sessions','requests','limits','device_transfers'].map(t=>stmt(env.DB,'DELETE FROM '+t+' WHERE expires<=?',now)));
+    await env.DB.batch(['sessions','requests','limits','device_transfers','email_access'].map(t=>stmt(env.DB,'DELETE FROM '+t+' WHERE expires<=?',now)));
   }
 };

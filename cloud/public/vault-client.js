@@ -22,9 +22,10 @@ export async function resumeNotebook() {
   if(state.state!=='signed-in')return {state:state.state};
   const {account,proof}=state;
   const saved=await rememberedKey(account,proof);
+  if(!saved && state.freshEmail && (state.emailUnlock||!proof))return {state:'email'};
   if(!saved)return state.transfer && proof ? {state:'pairing'} : {state:'unlock'};
   const key=saved.key;
-  return {state:'ready',account,request:(operation,values)=>notebookRequest({operation,values},account,key)};
+  return {state:'ready',account,emailEnabled:state.emailUnlock,request:(operation,values)=>notebookRequest({operation,values},account,key)};
 }
 
 export async function notebookRequest(msg,owner,k) {

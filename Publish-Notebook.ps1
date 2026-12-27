@@ -4,7 +4,7 @@
 param([string]$SettingsFile = (Join-Path $PSScriptRoot 'cloud/wrangler.jsonc'),[switch]$Checked)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$false
-$version='2026.12.28.2'
+$version='2026.12.28.3'
 $name='dueldoc-notebook'
 $hostnameDD='notebook.themaptable.com'
 $script:phaseDD='Cloudflare preflight'
@@ -120,10 +120,31 @@ try {
         Write-Host 'Wrangler will check the migration ledger. Only the DEPLOY step applies pending migrations.'
         Invoke-DDWrangler @('d1','migrations','list','DB','--remote')
         Write-Host "Worker $name   Domain $hostnameDD   Version $version" -ForegroundColor Cyan
-        Confirm-DDAction DEPLOY 'Apply any pending bundled D1 migrations and publish the Worker and editor. Existing notes and secrets are retained. Back up important notes and confirm you have a trusted device or recovery key first.'
+        Write-Host 'Email unlock lets the Worker retrieve an encrypted copy of the notebook key after email approval. Mailbox access can grant access to enrolled cloud notes.' -ForegroundColor Yellow
+        Write-Host 'Existing notebooks stay unchanged until their owners enable email unlock. Save a recovery key and any irreplaceable device copies before updating.'
+        if($secretNames -cnotcontains 'NOTEBOOK_WRAP_KEY'){
+            Write-Host 'First setup will generate a separate Worker secret for email unlock if no saved keys exist. No secret needs to be typed or pasted.'
+        }
+        Confirm-DDAction DEPLOY 'Apply the pending D1 migrations, configure email unlock and publish the editor and Worker. This changes the live service.'
         $env:CI='true'
         $script:phaseDD='applying pending D1 migrations'
         Invoke-DDWrangler @('d1','migrations','apply','DB','--remote','--force')
+        if($secretNames -cnotcontains 'NOTEBOOK_WRAP_KEY'){
+            $script:phaseDD='checking for previously enrolled notebooks'
+            $result=@(Invoke-DDWrangler @('d1','execute','DB','--remote','--command','SELECT COUNT(*) AS enrolled FROM email_keys','--json') -AsJson)
+            if($result.Count -ne 1 -or $result[0].success -ne $true -or $result[0].results.Count -ne 1 -or [string]$result[0].results[0].enrolled -cne '0'){
+                throw 'Could not confirm an empty email key table. Restore the original NOTEBOOK_WRAP_KEY in Cloudflare. No replacement was generated.'
+            }
+            $script:phaseDD='creating the first email unlock secret'
+            $names=@(Invoke-DDWrangler @('secret','list','--name',$name,'--format','json') -AsJson | ForEach-Object {$_.name})
+            if ($names -cnotcontains 'NOTEBOOK_WRAP_KEY'){
+                Write-Host 'Creating NOTEBOOK_WRAP_KEY privately in Cloudflare. Keep this secret in place for future upgrades.'
+                [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)) | & $script:ddNpx --yes wrangler@4.177.0 secret put NOTEBOOK_WRAP_KEY --name $name | Out-Null
+                if($LASTEXITCODE -ne 0){throw 'Could not save the new Worker secret. Check Cloudflare permissions and rerun the installer.'}
+                $names=@(Invoke-DDWrangler @('secret','list','--name',$name,'--format','json') -AsJson | ForEach-Object {$_.name})
+                if($names -cnotcontains 'NOTEBOOK_WRAP_KEY'){throw 'Cloudflare did not confirm the Worker secret. Check secret names and rerun.'}
+            }
+        } else {Write-Host 'Using the existing NOTEBOOK_WRAP_KEY without changing it.'}
         $script:phaseDD='deploying the Worker'
         Invoke-DDWrangler @('deploy','--no-autoconfig','--keep-vars')
         $deployed=$true
@@ -135,17 +156,19 @@ try {
             $stamp=[guid]::NewGuid().ToString('N')
             $v=Invoke-RestMethod -Uri "$site/api/version?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
             if ($v.release -ne $version) {throw 'Previous release still active.'}
+            if($v.emailUnlockConfigured -ne $true){throw 'Email unlock is not configured.'}
             $page=Invoke-WebRequest -Uri "$site/?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
             $worker=Invoke-WebRequest -Uri "$site/sw.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
             $js=Invoke-WebRequest -Uri "$site/studio.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
             if ((Get-DDContent $page) -like "*Dual Doc v$version*" -and (Get-DDContent $worker) -like "*$version*" -and (Get-DDContent $js) -like '*function mountStudio*') {
-                Write-Host "Verified $site/   v$version   Editor, Worker and offline release agree." -ForegroundColor Green
+                Write-Host "Verified $site/   v$version   Editor, Worker and offline release agree. Email unlock is configured." -ForegroundColor Green
                 return
             }
         }catch{}
         Write-Host "Waiting for DNS and release propagation. Check $attempt of 12."
         if ($attempt -lt 12) {Start-Sleep -Seconds 5}
     }
+    if($v.release -eq $version -and $v.emailUnlockConfigured -ne $true){throw 'The release is live but the Worker cannot read a valid NOTEBOOK_WRAP_KEY. Check the original Cloudflare secret. Do not replace an existing key.'}
     throw "The upload completed but verification is pending. Check $site/api/version from another network. Expect $version. Keep browser storage intact."
 } catch {
     Write-Warning "Stage: $script:phaseDD. Deployment returned success: $deployed."

@@ -54,7 +54,7 @@ export async function sendApproval(secret, recipient, link, request = fetch) {
     'Subject: Approve your DuelDoc sign-in', 'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: 8bit', '',
     'Open this link on any device to approve the browser where you requested sign-in.',
-    'Compare its six-digit code before approving. This link expires in 10 minutes.',
+    'Check the six-digit code. Approval can unlock your synced notes. This link expires in 10 minutes.',
     'If you did not request this, ignore this email.', '', link, ''
   ].join('\r\n');
   const raw = btoa(String.fromCharCode(...new TextEncoder().encode(message)))

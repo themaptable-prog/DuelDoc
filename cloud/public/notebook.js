@@ -27,6 +27,7 @@ async function saveChoice(){
 const el=id=>document.getElementById(id);
 const views=['login','pending','unlock','workspace'];
 let account=null, proof=null, key=null, busy=false, timer, view='';
+let emailEnabled=false, freshEmail=false;
 let skipRemembered=false, editorOrigin=null;
 const channelId=location.hash.slice(1) || history.state?.channelId;
 history.replaceState({channelId},'',location.pathname);
@@ -48,7 +49,7 @@ window.addEventListener('message',async event=>{
     if(view==='workspace') prepareConnection();
     return;
   }
-  if(msg.type==='conceal'){hideBackup();return;}
+  if(msg.type==='conceal'){hideBackup();el('legacyEmailKey').value='';return;}
   if(!connected || !key || event.origin!==peerOrigin || msg.type!=='request' || msg.account!==account) return;
   const owner=account, sessionKey=key;
   try {
@@ -71,7 +72,7 @@ function connectEditor(){
   el('connectionHint').textContent=peerOrigin===location.origin
     ? 'Connected to this editor. Signing out leaves device copies available unless you choose to remove them.'
     : 'Connected. Return to the editor to choose notes. Keep this account window open while syncing.';
-  notify('connected',{account});
+  notify('connected',{account,emailEnabled});
 }
 el('connectEditor').onclick=connectEditor;
 el('returnEditor').onclick=()=>{
@@ -92,7 +93,7 @@ function show(next) {
 }
 function clearSecrets(details={}) {
   key=null;sharedCode=null;discardReceiver();hideBackup();
-  el('legacyRecovery').value='';el('deviceList').replaceChildren();if(el('approvals').open) el('approvals').close();
+  el('legacyEmailKey').value='';el('legacyRecovery').value='';el('deviceList').replaceChildren();if(el('approvals').open) el('approvals').close();
   connected=false;notify('disconnected',details);el('connectEditor').hidden=false;
   el('returnEditor').hidden=true;el('openEditor').hidden=false;
   el('generated').value=el('keyInput').value='';
@@ -115,11 +116,17 @@ function action(id,event,fn) {
 function showUnlock() {
   show('unlock');
   const fresh=!proof;
-  el('quickCreate').hidden=!fresh;
+  el('quickCreate').hidden=true;
+  el('emailAgain').hidden=false;
+  el('emailAgain').textContent=proof&&!emailEnabled?'Sign in again after setup':'Unlock by email';
+  el('unlockInfo').textContent=fresh?'Sign in by email to create your notebook.':
+    emailEnabled?'Use a new email link to open your synced notes. Device approval and recovery keys are optional backups.':
+    'This older notebook needs one-time setup. On a browser where these notes open, choose Account & devices → Enable email unlock. Or use your recovery key below, then enable email unlock here.';
+  el('keyTitle').textContent=fresh?'Create your encrypted notebook':emailEnabled?'Unlock notebook':'Set up email unlock';
   el('manualSetup').open=false;
   el('manualSetup').querySelector('summary').textContent=fresh?'Set up manually with a recovery key':'Use my recovery key';
   el('pairPanel').hidden=fresh;el('waiting').hidden=true;el('startPair').hidden=false;
-  el('keyTitle').textContent=fresh?'Create your encrypted notebook':'Unlock notebook';
+
   el('keyHint').textContent=fresh?'Save this key in your password manager. Keep it for recovery if you lose your trusted devices. Losing every copy means losing access to your notes.':'You can also unlock with your saved recovery key.';
   el('newKey').hidden=!fresh;el('existingKey').hidden=fresh;
   el('generated').value=fresh?generateCode():'';
@@ -151,8 +158,58 @@ async function enter(candidate) {
   skipRemembered=false;
   key=candidate;show('workspace');prepareConnection();tell('Notebook unlocked.');
   el('backup').hidden=!sharedCode;
+  showEmailStatus();
+  if(freshEmail){
+    freshEmail=false;
+    vaultApi('email/finish','POST',{}).catch(()=>{});
+  }
+
 }
-el('rememberPending').onchange=()=>{el('remember').checked=el('rememberPending').checked;saveChoice();};
+function showEmailStatus(){
+  el('emailStatus').textContent=emailEnabled?'Email unlock is on. You can sign in on another browser using only email.':'Enable email unlock once for this notebook.';
+  el('emailSetup').hidden=emailEnabled;
+  el('legacyEmailLabel').hidden=!!sharedCode;
+  el('legacyEmailKey').required=!sharedCode;
+  el('signOutHint').textContent=emailEnabled?'Signing out forgets the local key. Sign back in using your email.':'Signing out removes your local key. Enable email unlock first or keep a recovery key.';
+}
+action('enableEmail','submit',async()=>{
+  const code=sharedCode||el('legacyEmailKey').value;
+  el('legacyEmailKey').value='';
+  if(!await validKey(await importCode(code)))throw Error('The recovery key does not match this notebook.');
+  await vaultApi('email/enable','POST',{code});
+  emailEnabled=true;sharedCode=code;el('backup').hidden=false;
+  notify('emailEnabled',{account});showEmailStatus();tell('Email unlock enabled. Sign in on another device using the same email address.');
+  signal();
+});
+action('emailAgain','click',async()=>{
+  if(incoming)await vaultApi('pair/cancel','POST',{id:incoming.request.id});
+  await discardReceiver();
+  show('login');tell('Enter the email address for this notebook.');el('email').focus();
+});
+const preference='dueldoc:remember-email-login';
+function setPreference(){
+  el('remember').checked=el('rememberPending').checked;
+  try{sessionStorage.setItem(preference,el('remember').checked?'yes':'no')}catch{}
+}
+el('rememberPending').onchange=()=>{setPreference();saveChoice();};
+async function openByEmail(){
+  tell('Opening your encrypted notebook…');
+  let code;
+  if(!proof){
+    code=generateCode();
+    const candidate=await importCode(code);
+    const sealed=await seal(candidate,[account,'vault'],'DuelDoc notebook v1');
+    await vaultApi('email/create','POST',{proof:sealed,code});
+    proof=sealed;emailEnabled=true;
+  }else{
+    ({code}=await vaultApi('email/unlock','POST',{}));
+  }
+  const candidate=await importCode(code);
+  if(!await validKey(candidate))throw Error('Unable to verify this notebook. Use recovery options.');
+  await unlockWithCode(candidate,code);
+  try{sessionStorage.removeItem(preference)}catch{}
+}
+
 el('remember').onchange=saveChoice;
 function pending(state) {
   show('pending');el('code').textContent=state.code;
@@ -178,21 +235,34 @@ async function checkSession() {
         incoming=await restoreReceiver(state.transfer);
         el('rememberPending').checked=el('remember').checked=!!incoming?.remember;
       }
+      if(!incoming && (state.state==='pending'||state.freshEmail)){
+        try{el('rememberPending').checked=el('remember').checked=sessionStorage.getItem(preference)==='yes'}catch{}
+      }
       if(state.state==='pending')return pending(state);
       const previousAccount=account;
-      const same=view==='unlock' && account===state.account && proof===state.proof;
+      const same=view==='unlock' && account===state.account && proof===state.proof && emailEnabled===!!state.emailUnlock;
+      emailEnabled=!!state.emailUnlock;freshEmail=!!state.freshEmail;
       account=state.account;proof=state.proof;editorOrigin=state.editorOrigin;
       if(!same){
         if(account!==previousAccount && view==='unlock'){
           el('keyInput').value='';el('backedUp').checked=false;
         }
         showUnlock();
-        if(!proof && incoming?.remember && !skipRemembered)return automaticSetup();
+        if(!proof && !freshEmail && incoming?.remember && !skipRemembered)return automaticSetup();
       }
       else if(!el('retry').hidden){el('retry').hidden=true;tell('');}
       if(proof && !skipRemembered) {
         const saved=await rememberedKey(account,proof);
         if(saved){sharedCode=saved.code;await enter(saved.key);}
+      }
+      if(view==='unlock' && freshEmail && !skipRemembered && (emailEnabled||!proof)){
+        try{await openByEmail()}
+        catch(e){
+          tell(e.message+' Retry or choose a backup option.');
+          el('retry').hidden=false;
+          if(e.status===409)timer=setTimeout(checkSession,300);
+        }
+        return;
       }
       if(view==='unlock' && proof){
         if(incoming){showWait();schedulePoll(0);}
@@ -207,9 +277,9 @@ async function checkSession() {
 action('emailForm','submit',async()=>{
   el('rememberPending').checked=el('remember').checked=el('trustLogin').checked;
   skipRemembered=false;
-  const pair=await newReceiver();
-  const state=await api('start','POST',{email:el('email').value.trim(),receiver:pair.request});
-  incoming=pair;
+  const state=await api('start','POST',{email:el('email').value.trim(),emailUnlock:true});
+  setPreference();
+  incoming=null;
   pending(state);
   await saveChoice();
 });
@@ -334,12 +404,15 @@ async function forget() {
   catch {return false;}
 }
 action('lock','click',async()=>{
-  if(!confirm('Locking removes the key from this browser. Continue only if you have another trusted device or your recovery key.'))return;
+  if(!confirm(emailEnabled?'Lock this notebook and forget the saved key? You can sign in again by email.':'Locking removes the key from this browser. Continue only if you have another trusted device or your recovery key.'))return;
+  await vaultApi('email/finish','POST',{});
+  freshEmail=false;
   const forgotten=await forget();clearSecrets({locked:true});showUnlock();
   tell(forgotten?'Notebook locked.':'Locked here. Browser storage could not confirm removal of the remembered key.');
 });
 action('logout','click',async()=>{
   const dlg=el('signOutOptions');
+  el('signOutHint').textContent=emailEnabled?'Signing out forgets the saved key. You can sign in again by email.':'Signing out forgets the saved key. Keep a recovery key or enable email unlock before signing out.';
   el('removeChoice').hidden=!connected;
   el('removeSynced').checked=false;
   dlg.returnValue='cancel';

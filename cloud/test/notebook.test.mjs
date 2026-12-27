@@ -120,3 +120,86 @@ test('trusted-device transfer is scoped to a signed-in requester, its account, k
   await call('pair/cancel','POST',{id:replacement.request.id},start.cookie,trusted.account);
   assert.deepEqual((await take()).data,{});
 });
+
+async function emailSession(f,email='first@example.test'){
+  const login=await f.call('start','POST',{email,emailUnlock:true});
+  assert.equal(login.status,202);
+  const token=new URL(f.mailbox.at(-1).link).hash.slice(1);
+  const pending=(await f.call('me','GET',null,login.cookie)).data;
+  assert.equal(pending.state,'pending');
+  assert.equal(pending.transfer,undefined);
+  assert.equal((await f.call('approval','POST',{token})).data.code,pending.code);
+  assert.equal((await f.call('approve','POST',{token})).status,200);
+  assert.equal((await f.call('approve','POST',{token})).status,410);
+  assert.equal((await f.call('me')).data.state,'signed-out');
+  const state=(await f.call('me','GET',null,login.cookie)).data;
+  assert.ok(state.freshEmail);
+  return {...state,cookie:login.cookie,post:(path,v={})=>f.call('email/'+path,'POST',v,login.cookie,state.account)};
+}
+test('email alone opens encrypted notes in the requesting session; grant cannot be replayed',async()=>{
+  const f=setup(),a=await emailSession(f),code=generateCode(),key=await importCode(code);
+  const proof=await seal(key,[a.account,'vault'],'DuelDoc notebook v1');
+  assert.equal((await a.post('create',{code,proof})).status,201);
+  await a.post('finish');
+  const id=crypto.randomUUID();
+  const title=await seal(key,[a.account,id,1,'title'],'My notebook');
+  const body=await seal(key,[a.account,id,1,'body'],'Original text');
+  assert.equal((await f.call('notes/'+id,'PUT',{title,body,base:0},a.cookie,a.account)).status,200);
+  await f.call('logout','POST',{},a.cookie);
+  const b=await emailSession(f);
+  assert.ok(b.emailUnlock);
+  const got=await b.post('unlock');
+  assert.equal(got.status,200);
+  const row=(await f.call('notes/'+id,'GET',null,b.cookie,b.account)).data;
+  assert.equal(await open(await importCode(got.data.code),[b.account,id,1,'body'],row.body),'Original text');
+  assert.equal((await b.post('unlock')).status,403);
+  assert.equal(f.sqlite.prepare('SELECT count(*) n FROM device_transfers').get().n,0);
+  for(const table of ['email_keys','email_access','notes','vaults','sessions']){
+    const raw=JSON.stringify(f.sqlite.prepare('SELECT * FROM '+table).all());
+    assert.ok(!raw.includes(code)&&!raw.includes('Original text')&&!raw.includes(f.env.NOTEBOOK_WRAP_KEY));
+  }
+  assert.ok(!JSON.stringify(f.mailbox).includes(code));
+});
+test('legacy upgrade checks the actual key and never replaces a vault or grants access to an older session',async()=>{
+  const f=setup(),a=await f.signin('first@example.test'),code=generateCode();
+  const proof=await seal(await importCode(code),[a.account,'vault'],'DuelDoc notebook v1');
+  const post=(path,v)=>f.call(path,'POST',v,a.cookie,a.account);
+  assert.equal((await post('vault',{proof})).status,201);
+  const b=await emailSession(f);
+  assert.equal((await b.post('unlock')).status,409);
+  assert.equal((await b.post('create',{code,proof})).status,409);
+  assert.equal((await post('email/enable',{code:generateCode()})).status,400);
+  assert.equal((await post('email/enable',{code})).status,200);
+  assert.equal((await post('email/enable',{code})).status,409);
+  assert.equal((await post('email/unlock',{})).status,403);
+  assert.equal((await b.post('unlock')).data.code,code);
+  assert.equal(f.sqlite.prepare('SELECT proof FROM vaults').get().proof,proof);
+});
+test('email unlock rejects cross-account, expired, cancelled and unauthenticated requests',async()=>{
+  const f=setup(),a=await emailSession(f),b=await emailSession(f,'second@example.test');
+  const code=generateCode(),proof=await seal(await importCode(code),[a.account,'vault'],'DuelDoc notebook v1');
+  assert.equal((await a.post('create',{code,proof})).status,201);
+  assert.equal((await b.post('unlock')).status,409);
+  assert.equal((await f.call('email/unlock','POST',{},b.cookie,a.account)).status,401);
+  assert.equal((await f.call('email/unlock','POST',{},null,a.account)).status,401);
+  f.sqlite.exec('UPDATE email_access SET expires=0');
+  assert.equal((await a.post('unlock')).status,403);
+  const c=await emailSession(f);
+  await f.call('logout','POST',{},c.cookie);
+  assert.equal((await c.post('unlock')).status,401);
+});
+test('missing or changed Worker secret fails closed without resetting enrolled notebooks',async()=>{
+  const f=setup(),a=await emailSession(f),code=generateCode();
+  const proof=await seal(await importCode(code),[a.account,'vault'],'DuelDoc notebook v1');
+  const original=f.env.NOTEBOOK_WRAP_KEY;
+  delete f.env.NOTEBOOK_WRAP_KEY;
+  assert.equal((await a.post('create',{code,proof})).status,503);
+  assert.equal(f.sqlite.prepare('SELECT count(*) n FROM vaults').get().n,0);
+  f.env.NOTEBOOK_WRAP_KEY=original;
+  assert.equal((await a.post('create',{code,proof})).status,201);
+  const b=await emailSession(f);
+  f.env.NOTEBOOK_WRAP_KEY='10'.repeat(32);
+  assert.equal((await b.post('unlock')).status,503);
+  f.env.NOTEBOOK_WRAP_KEY=original;
+  assert.equal((await b.post('unlock')).data.code,code);
+});

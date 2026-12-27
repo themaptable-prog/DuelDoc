@@ -6,6 +6,7 @@ export function fixture() {
   sqlite.exec('PRAGMA foreign_keys=ON;');
   sqlite.exec(readFileSync(new URL('../migrations/0001_notebooks.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('../migrations/0002_device_transfers.sql',import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('../migrations/0003_email_unlock.sql',import.meta.url),'utf8'));
   const db={
     prepare(sql) {
       return {bind(...args){
@@ -19,7 +20,7 @@ export function fixture() {
       catch(e){sqlite.exec('ROLLBACK');throw e;}
     }
   };
-  const env={DB:db,IDENTITY_SECRET:'local-functional-test-only',GMAIL_SENDER_OAUTH:JSON.stringify({sender:'themaptable@gmail.com',client_id:'local',client_secret:'fixture',refresh_token:'test-refresh'}),EDITOR_ORIGIN:'https://editor.example.test'};
+  const env={DB:db,NOTEBOOK_WRAP_KEY:Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex"),IDENTITY_SECRET:'local-functional-test-only',GMAIL_SENDER_OAUTH:JSON.stringify({sender:'themaptable@gmail.com',client_id:'local',client_secret:'fixture',refresh_token:'test-refresh'}),EDITOR_ORIGIN:'https://editor.example.test'};
   const mailbox=[];
   const mailer=async(_url,options)=>{
     if(_url==='https://oauth2.googleapis.com/token') return Response.json({access_token:'test-access'});

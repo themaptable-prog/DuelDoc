@@ -40,7 +40,9 @@
     notice='Sign in again to sync. Device notes are available.';
     tell(notice);refreshIndex();render().catch(report);
   }
-  function connected(account,client=null){
+  let needsEnrollment=false;
+  function connected(account,client=null,emailEnabled){
+    needsEnrollment=emailEnabled===false;
     cancelRestore();
     endSession();owner=account;lastAccount=account;direct=client;
     rememberConnection(true);
@@ -65,10 +67,10 @@
       const restored=await resumeNotebook();
       if(attempt!==resumeAttempt)return;
       if(restored.state==='ready'){
-        connected(restored.account,restored.request);
+        connected(restored.account,restored.request,restored.emailEnabled);
         return;
       }
-      if(restored.state==='pending' || restored.state==='pairing'){
+      if(restored.state==='pending' || restored.state==='email' || restored.state==='pairing'){
         // Reattach the account client while a short-lived request is live.
         if(!dialog.open)dialog.showModal();
         await connect();
@@ -103,7 +105,7 @@
     el('syncNow').disabled=!!syncing || !online;
     el('syncNow').textContent=syncError?'Retry sync':'Sync now';
     el('accountConnect').textContent=loading?'Connecting…':hosted && !frame.hidden?'Hide account':
-      owner?'Account & devices':peer?'Open account':unlockNeeded?'Unlock notebook':reconnect?'Reconnect':'Connect notebook';
+      owner?(needsEnrollment?'Account & devices · Set up email unlock':'Account & devices'):peer?'Open account':unlockNeeded?'Unlock notebook':reconnect?'Reconnect':'Connect notebook';
   }
   function configure(){
     if(url || location.protocol==='file:')return Promise.resolve();
@@ -302,8 +304,9 @@
       return;
     }
     if(msg.type==='connected' && msg.account && msg.account!==owner){
-      acknowledge();connected(msg.account);
+      acknowledge();connected(msg.account,null,msg.emailEnabled);
     }
+    if(msg.type==='emailEnabled' && msg.account===owner){needsEnrollment=false;connection();}
     if(msg.type==='backupReminder' && owner && hosted){
       tell('Notebook ready. Save a private recovery copy from Account & devices → Show recovery key before clearing this browser.');
     }
