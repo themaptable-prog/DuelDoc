@@ -4,7 +4,7 @@
 param([string]$SettingsFile = (Join-Path $PSScriptRoot 'cloud/wrangler.jsonc'),[switch]$Checked)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$false
-$version='2026.12.29.1'
+$version='2026.12.29.2'
 $name='dueldoc-notebook'
 $hostnameDD='notebook.themaptable.com'
 $script:phaseDD='Cloudflare preflight'

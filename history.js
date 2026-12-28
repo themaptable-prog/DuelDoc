@@ -8,7 +8,7 @@ function createEditorHistory(editor, onChange, readLinks=()=>null, restoreLinks=
   const selection = () => [editor.selectionStart, editor.selectionEnd, editor.selectionDirection];
   const sameCaret = (a, b) => a[0] === a[1] && b[0] === a[0] && b[1] === a[1];
 
-  function record(type = '') {
+  function record(type = '',group=null) {
     const next = editor.value;
     if (next === text && readLinks()===metadata) return;
     let start = 0, oldEnd = text.length, newEnd = next.length;
@@ -26,8 +26,11 @@ function createEditorHistory(editor, onChange, readLinks=()=>null, restoreLinks=
       last.edits.push(edit);
       last.after = selection();
     } else {
-      past.push({ fromLinks:metadata, before: from, after: selection(), edits: [edit] });
-      if (past.length > 150) past.shift();
+      past.push({ group, fromLinks:metadata, before: from, after: selection(), edits: [edit] });
+      if (past.length > 150) {
+        const oldest=past.shift();
+        if(oldest.group)for(const h of oldest.group)h.release(oldest.group);
+      }
     }
     const beforeRange=before&&[...before,type];
     compositionStart = false;
@@ -35,13 +38,23 @@ function createEditorHistory(editor, onChange, readLinks=()=>null, restoreLinks=
     lastTime = now;
     text = next;
     before = null;
+    for(const step of future)if(step.group)step.group.find(h=>h!==api)?.cancelRedo(step.group);
     future.length = 0;
     onChange(false, beforeRange);
     past.at(-1).toLinks=metadata=readLinks();
   }
 
-  function travel(redo) {
-    const step = (redo ? future : past).pop();
+  function travel(redo, paired=false) {
+    const step = (redo ? future : past).at(-1);
+    if(step?.group&&!paired){
+      const group=step.group;
+      const other=group.find(h=>h!==api);
+      if(other?.top(redo)!==group){
+        window.dispatchEvent(new Event('dueldoc-undo-order'));return;
+      }
+      other.travel(redo,true);
+    }
+    if(step)(redo?future:past).pop();
     if (!step) return;
     const edits = redo ? step.edits : step.edits.slice().reverse();
     for (const edit of edits) {
@@ -73,13 +86,22 @@ function createEditorHistory(editor, onChange, readLinks=()=>null, restoreLinks=
   editor.addEventListener('compositionend', () => { composing = compositionStart = false; previousType = ''; });
   editor.addEventListener('blur', () => { previousType = ''; });
 
-  return {
+  const api={
     travel,
+    top:redo=>(redo?future:past).at(-1)?.group,
     canUndo: () => past.length > 0,
     canRedo: () => future.length > 0,
     beginCommand() { before = selection(); },
-    finishCommand() { record('command'); },
+    finishCommand(group) { record('command',group); },
+    cancelRedo(group){
+      const i=future.findIndex(step=>step.group===group);
+      if(i>=0)future.splice(0,i+1);
+    },
+    release(group){for(const step of [...past,...future])if(step.group===group)step.group=null},
     reset() {
+      for(const step of [...past,...future])if(step.group){
+        for(const h of step.group)h.release(step.group);
+      }
       metadata=readLinks();
       past.length = future.length = 0;
       text = editor.value;
@@ -88,4 +110,5 @@ function createEditorHistory(editor, onChange, readLinks=()=>null, restoreLinks=
       composing = compositionStart = false;
     }
   };
+  return api;
 }

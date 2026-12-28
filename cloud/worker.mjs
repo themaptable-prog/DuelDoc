@@ -1,6 +1,6 @@
 import {importCode,seal,open} from './public/keys.js';
 import {sendApproval,MailFailure} from './gmail.mjs';
-const release = '2026.12.29.1';
+const release = '2026.12.29.2';
 const cookieName = '__Host-dueldoc';
 const encoder = new TextEncoder();
 const emailPattern = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/;

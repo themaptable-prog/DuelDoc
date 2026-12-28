@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <title>Dual Doc v2026.12.29.1</title>
+  <title>Dual Doc v2026.12.29.2</title>
   <meta name="theme-color" content="#121212">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./favicon.ico">
@@ -626,13 +626,14 @@
   <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" /></symbol>
 <symbol id="i-check-check" viewBox="0 0 24 24"><path d="M18 6 7 17l-5-5" />
   <path d="m22 10-7.5 7.5L13 16" /></symbol>
+<symbol id="i-message-square-reply" viewBox="0 0 24 24"><path d="M8 18H7l-4 3V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5M11 9l-3 3 3 3m-3-3h7a5 5 0 0 1 5 5v2"/></symbol>
 </defs></svg>
 
   <div id="app">
     <button id="edgeTab" aria-label="Peek at other note. Drag inward to split" title="Peek at other note · Drag inward for Split" hidden><span></span></button>
-    <button id="markSelection" hidden>Mark for reply</button>
+    <div id="dropLine" hidden></div><div id="dragLabel" hidden></div>
     <section id="peekLayer" hidden><div tabindex="0" id="peekText"></div><div class="strip"><button type="button" data-do="split" aria-label="Split" title="Split"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>Split</span></button><button type="button" data-do="switch" aria-label="Switch" title="Switch"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg><span>Switch</span></button><button type="button" data-do="peek" aria-label="Back" title="Back"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg><span>Back</span></button></div></section>
-    <section id="thread" hidden><div id="points"></div><div class="strip"><button type="button" data-do="next" aria-label="Next unanswered">Next</button><button type="button" data-do="quotes" aria-label="Toggle quotes" title="Toggle quotes"><svg class="ico" aria-hidden="true"><use href="#i-eye-off"/></svg></button><button type="button" data-do="copyReply" aria-label="Copy reply" title="Copy reply"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy reply</span></button><button type="button" data-do="solo" aria-label="Reply full screen" title="Reply full screen"><svg class="ico" aria-hidden="true"><use href="#i-maximize"/></svg></button><button type="button" data-do="menu" aria-label="Menu" title="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button></div></section>
+    <section id="thread" hidden><div id="points"></div><div class="strip"><button type="button" data-do="mark" aria-label="Link reply" title="Link reply"><svg class="ico" aria-hidden="true"><use href="#i-message-square-reply"/></svg></button><button type="button" data-do="next" aria-label="Next unanswered">Next</button><button type="button" data-do="quotes" aria-label="Toggle quotes" title="Toggle quotes"><svg class="ico" aria-hidden="true"><use href="#i-eye-off"/></svg></button><button type="button" data-do="copyReply" aria-label="Copy reply" title="Copy reply"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy reply</span></button><button type="button" data-do="solo" aria-label="Reply full screen" title="Reply full screen"><svg class="ico" aria-hidden="true"><use href="#i-maximize"/></svg></button><button type="button" data-do="menu" aria-label="Menu" title="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button></div></section>
     <button id="restoreMenu" hidden aria-label="Restore menu" title="Restore menu"></button>
     <div id="toast" role="status" hidden></div>
     <!-- Multi-Line Floating Top Menu (File & Multi-Doc Controls) -->
@@ -680,6 +681,7 @@
         <button id="grip" aria-label="Resize notes. Tap or press Enter for equal sizes" role="separator" aria-valuemin="15" aria-valuemax="85" tabindex="0" title="Drag to resize · Tap for equal sizes"><i></i></button>
         <button type="button" data-do="linked" aria-label="Scroll together" title="Scroll together"><svg class="ico" aria-hidden="true"><use href="#i-unlink"/></svg></button>
         
+        <button type="button" data-do="mark" id="linkPassage" aria-label="Link reply" title="Link reply"><svg class="ico" aria-hidden="true"><use href="#i-message-square-reply"/></svg></button>
         <button type="button" data-do="copyReply" aria-label="Copy reply" title="Copy reply"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg></button>
         <button type="button" data-do="menu" aria-label="Menu" title="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
       </div>
@@ -740,7 +742,8 @@
     <div class="menucontent">
       <div class="choices" id="modes"><button type="button" data-do="edge" aria-label="Edge" title="Edge"><svg class="ico" aria-hidden="true"><use href="#i-panel-right-open"/></svg><span>Edge</span></button><button type="button" data-do="split" aria-label="Split" title="Split"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>Split</span></button><button type="button" data-do="thread" aria-label="Thread" title="Thread"><svg class="ico" aria-hidden="true"><use href="#i-messages-square"/></svg><span>Thread</span></button></div>
       <p id="modeHint"></p>
-      <div class="quick"><button type="button" data-do="side" id="edgeSide"></button><button type="button" data-do="mark">Mark selection</button></div>
+      <div class="quick"><button type="button" data-do="side" id="edgeSide"></button><button type="button" data-do="mark"><svg class="ico" aria-hidden="true"><use href="#i-message-square-reply"/></svg>Link reply</button></div>
+      <div class="quick" id="movePassage" hidden><button data-do="earlier">Move earlier</button><button data-do="later">Move later</button></div>
       <div class="choices primaryActions"><button type="button" data-do="btnNotebook" aria-label="Notebook" title="Notebook"><svg class="ico" aria-hidden="true"><use href="#i-notebook-text"/></svg><span>Notebook</span></button><button type="button" data-do="btnNew" aria-label="New" title="New"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>New</span></button><button type="button" data-do="btnSave" aria-label="Save" title="Save"><svg class="ico" aria-hidden="true"><use href="#i-save"/></svg><span>Save</span></button><button type="button" data-do="copy" aria-label="Copy" title="Copy"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
       <label class="field">Active document<input type="text" id="docName" maxlength="150" autocomplete="off"></label>
       <div id="stats"></div>
@@ -748,20 +751,6 @@
       <div class="menulist"><button type="button" data-do="respond" aria-label="Reply to a message" title="Reply to a message"><svg class="ico" aria-hidden="true"><use href="#i-clipboard-paste"/></svg><span>Reply to a message</span></button><button type="button" data-do="switch" aria-label="Switch document" title="Switch document"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg><span>Switch document</span></button><button type="button" data-do="pair" aria-label="Compare notes" title="Compare notes"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>Compare notes</span></button><button type="button" data-do="create" aria-label="New device note" title="New device note"><svg class="ico" aria-hidden="true"><use href="#i-file-plus-2"/></svg><span>New device note</span></button><button type="button" data-do="btnOpen" aria-label="Open note or file" title="Open note or file"><svg class="ico" aria-hidden="true"><use href="#i-folder-open"/></svg><span>Open note or file</span></button><button type="button" data-do="export" aria-label="Export plain text" title="Export plain text"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg><span>Export plain text</span></button><button type="button" data-do="styled" aria-label="Document styling" title="Document styling"><svg class="ico" aria-hidden="true"><use href="#i-highlighter"/></svg><span>Document styling</span></button><button type="button" data-do="settings" aria-label="Appearance and app settings" title="Appearance and app settings"><svg class="ico" aria-hidden="true"><use href="#i-palette"/></svg><span>Appearance and app settings</span></button></div>
       <small id="saveState"></small>
     </div>
-  </dialog>
-  <dialog class="replace-dialog" id="markOptions">
-    <header><h2>Mark a passage</h2><button data-do="close">Close</button></header>
-    <p id="selectedText"></p><p id="destination"></p>
-    <div class="menulist">
-      <button data-kind="Reply">Mark for reply</button><button data-kind="Question">Question</button>
-      <button data-kind="Attention">Needs attention</button><button id="removeMark">Remove mark</button>
-    </div><div id="relinkList"></div>
-  </dialog>
-  <dialog class="replace-dialog" id="response">
-    <header><h2 id="responseTitle">Reply</h2><button data-do="close">Done</button></header>
-    <p class="excerpt" id="passage"></p>
-    <textarea id="answerText" aria-label="Your reply" placeholder="Write a reply…"></textarea>
-    <div class="quick"><button id="editMark">Edit mark</button><button data-do="next">Next</button><button data-do="thread">Thread</button></div>
   </dialog>
   <dialog class="replace-dialog" id="pairOptions"><header><h2>Compare notes</h2><button type="button" data-do="close" aria-label="Close" title="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></header><p id="pairInfo"></p>
   <div class="menulist"><button type="button" data-do="openFirst" aria-label="Choose reference" title="Choose reference"><svg class="ico" aria-hidden="true"><use href="#i-book-open"/></svg><span>Choose reference</span></button><button type="button" data-do="openSecond" aria-label="Choose reply" title="Choose reply"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg><span>Choose reply</span></button><button type="button" data-do="flip" aria-label="Swap pane positions" title="Swap pane positions"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg><span>Swap pane positions</span></button><button type="button" data-do="solo" aria-label="Expand active note" title="Expand active note"><svg class="ico" aria-hidden="true"><use href="#i-maximize"/></svg><span>Expand active note</span></button><button type="button" data-do="swap" aria-label="Swap roles" title="Swap roles"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg><span>Swap roles</span></button><button type="button" data-do="lock" aria-label="Protect reference" title="Protect reference"><svg class="ico" aria-hidden="true"><use href="#i-lock-open"/></svg><span>Protect reference</span></button><button type="button" data-do="orientation" aria-label="Switch orientation" title="Switch orientation"><svg class="ico" aria-hidden="true"><use href="#i-columns-2"/></svg><span>Switch orientation</span></button><button type="button" data-do="linked" aria-label="Link scrolling" title="Link scrolling"><svg class="ico" aria-hidden="true"><use href="#i-link-2"/></svg><span>Link scrolling</span></button><button type="button" data-do="split" aria-label="View split" title="View split"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>View split</span></button><button type="button" data-do="thread" aria-label="View marked replies" title="View marked replies"><svg class="ico" aria-hidden="true"><use href="#i-messages-square"/></svg><span>View marked replies</span></button></div></dialog>
@@ -1229,7 +1218,7 @@
       const mirrored = new WeakMap();
       function alignScroll(id) {
         if (!isSplit || !syncScroll) return;
-        const source = editors[id], target = editors[3-id];
+        const source = studio?.scroller(id)??editors[id], target = studio?.scroller(3-id)??editors[3-id];
         const span = source.scrollHeight-source.clientHeight;
         const otherSpan = target.scrollHeight-target.clientHeight;
         if (span<=0 || otherSpan<=0) return;
@@ -1240,12 +1229,13 @@
         mirrored.set(target,target.scrollTop);
       }
       for (const id of [1,2]) {
-        const editor = editors[id];
-        editor.addEventListener('scroll', () => {
+        panes[id].addEventListener('scroll', event => {
+          const editor=event.target;
+          if(editor!==(studio?.scroller(id)??editors[id]))return;
           const last = mirrored.get(editor);
           mirrored.delete(editor);
           if (last !== editor.scrollTop) alignScroll(id);
-        },{passive:true});
+        },{passive:true,capture:true});
       }
       btnLayout.addEventListener('click', () => {
         splitMode = splitMode === 'side' ? 'stack' : 'side';

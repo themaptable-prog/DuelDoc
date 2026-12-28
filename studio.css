@@ -65,7 +65,7 @@ body:not(.side) [data-do=flip] svg{transform:rotate(90deg)}
 .side #divider #grip i{height:min(42px,72%);width:5px}
 /* Short axes use the same actions in Menu > Compare notes. */
 @container splitbar (max-width:379px) and (max-height:379px){
- #divider :is([data-do=solo],[data-do=equal]){display:none}
+ #divider [data-do=solo]{display:none}
 }
 @container splitbar (max-width:301px) and (max-height:301px){
  #divider :is([data-do=lock],[data-do=copyReply]){display:none}
@@ -144,23 +144,32 @@ body:not(.side) [data-do=flip] svg{transform:rotate(90deg)}
 #edgeTab span:before{content:'';width:5px;height:5px;border:solid var(--ink);border-width:2px 2px 0 0;transform:rotate(45deg)}
 #edgeTab[data-side=right] span:before{transform:rotate(-135deg)}
 .quick{display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;margin-bottom:10px}
-.quick button,#markOptions button,#points button:not(.excerpt),#response button{font-size:.89rem;min-height:40px;color:var(--ink);padding:6px 10px;background:var(--tint);border-radius:12px;overflow-wrap:anywhere}
-#points section>button:not(.excerpt){padding:0 6px;background:transparent;min-height:34px}
-#markOptions button[aria-pressed=true],#markSelection{background:var(--ink);color:var(--bg-color)}
-#markSelection{position:fixed;z-index:23;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:11px 15px;border-radius:22px;font-weight:600;box-shadow:0 5px 20px #0004;white-space:nowrap}
-#relinkList{display:grid;gap:6px;margin-top:10px}
-#passage,#selectedText{max-height:20dvh;overflow:auto;overflow-wrap:anywhere}
-#responseTitle{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.quick button,#points button:not(.excerpt,.breakLink){font-size:.89rem;min-height:40px;color:var(--ink);padding:6px 10px;background:var(--tint);border-radius:12px;overflow-wrap:anywhere}
 .editor-container{position:relative}
-.markLayer{box-sizing:border-box;position:absolute;inset:0;overflow:hidden;pointer-events:none;color:transparent;user-select:none}
-.markLayer span{background:color-mix(in srgb,var(--ink) 24%,transparent);border-radius:3px}
-.markLayer span[data-kind=Question]{background:#41caa347}
-.markLayer span[data-kind=Attention]{background:#f5a1524d}
-.markLayer .review{border-bottom:2px dotted var(--ink)}
+.editor.markedNote,.side[data-view=split] .editor.markedNote{padding-left:max(35px,calc((100% - 840px)/2))}
+.markLayer,.passageHandles{box-sizing:border-box;position:absolute;inset:0;overflow:hidden;pointer-events:none;color:transparent;user-select:none}
+.markLayer span{background:color-mix(in srgb,var(--ink) 15%,transparent);border-radius:4px}
+.markLayer span.chosen{background:color-mix(in srgb,var(--ink) 26%,transparent);text-decoration:underline;text-decoration-color:var(--ink);text-underline-offset:4px}
+.markLayer .review{text-decoration:underline dotted var(--ink);text-underline-offset:4px}
+.passageGrip{pointer-events:auto;touch-action:none;position:absolute;left:max(1px,calc((100% - 840px)/2 - 35px));display:grid;place-items:center;color:var(--ink);width:32px;height:32px;cursor:grab;padding:0;background:none;min-width:0}
+.passageGrip:before{content:'';width:14px;height:21px;background:radial-gradient(circle,currentColor 1.4px,transparent 1.7px) 0 0/7px 7px}
+.passageGrip.chosen,#divider #linkPassage.hasSelection{background:var(--tint);color:var(--ink)}
+#divider #linkPassage.hasSelection{background:var(--ink);color:var(--bg-color);border-radius:9px}
+.replySheet{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;padding:14px max(16px,calc((100% - 840px)/2)) 25dvh max(38px,calc((100% - 840px)/2));scrollbar-width:thin}
+#points{padding-left:max(38px,calc((100% - 820px)/2))}
+.replyPart,.freePart{position:relative;padding:5px 0}
+.replyPart+.replyPart,.replyPart+.freePart,#points section+section{margin-top:12px;padding-top:12px;border-top:1px solid var(--border-color)}
+.replyPart+.freePart{border-top-style:dashed}
+.replySheet textarea,#points textarea{display:block;width:100%;padding:0;margin:0;border:0;border-radius:0;resize:none;overflow-y:hidden;outline:none;background:none;color:var(--text-color);font:400 var(--font-size)/1.55 var(--face);tab-size:4;letter-spacing:-.008em;caret-color:var(--ink)}
+.replyPart textarea,#points .replyPart textarea{border-left:2px solid color-mix(in srgb,var(--ink) 54%,transparent);padding:3px 7px;background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:0 5px 5px 0}
+.replyPart.chosen textarea,#points .replyPart.chosen textarea{border-left-color:var(--ink);background:color-mix(in srgb,var(--ink) 13%,transparent)}
+#points .excerpt+button+textarea{margin-top:8px}
+.breakLink{position:absolute;left:-36px;top:3px;width:33px;height:34px;min-width:0;padding:0;display:grid;place-items:center;background:none;color:var(--ink)}
+.replyPart+.replyPart .breakLink{top:10px}
+.breakLink .ico{transform:rotate(-40deg);width:18px;height:18px}
+.freePart textarea{min-height:5em}
 #points p{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
-#points textarea:focus{box-shadow:0 1px 0 var(--ink)}
 #hostedChoice a{font-weight:650;color:var(--ink)}
-.markLayer span.linkedAnswer{opacity:.55}
-#markOptions .menulist{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-#markOptions .menulist button{text-align:center}
-#markOptions .menulist button[aria-pressed=true]{color:var(--bg-color)}
+#dropLine,#dragLabel{position:fixed;pointer-events:none;z-index:50;background:var(--ink);height:2px}
+#dragLabel{height:auto;max-width:min(330px,76vw);padding:9px 14px;border-radius:10px;background:var(--tint);box-shadow:0 6px 20px #0006;color:var(--text-color);border-left:3px solid var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zen .passageHandles,.zen .breakLink{display:none}

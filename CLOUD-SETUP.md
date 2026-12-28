@@ -6,20 +6,22 @@ If a browser still opens your notes, keep its data intact. Save important drafts
 
 If email unlock is already enabled, no setup is needed. Otherwise, after updating, open the same notebook in that browser. Choose **Notebook → Account & devices → Enable email unlock** once. If the key only exists on paper or in your password manager, sign in and choose **Use my recovery key** first. Early browsers with non-exportable keys require the original recovery key to enrol. If those browsers can still read the notes, export copies while possible. A pre-upgrade notebook without a usable key cannot be recovered by email.
 
-## Publish v2026.12.29.1 from the existing Windows checkout
+## Publish v2026.12.29.2 from the existing Windows checkout
 
-1. Use PowerShell 7.2 or newer, Node.js 24 or newer with npm, and your existing checkout. Keep the original private `cloud/wrangler.jsonc` and Cloudflare secrets. Review the installer in Downloads before unblocking this file.
+This GitHub ZIP contains the editor for both addresses. A push updates GitHub Pages. The branded address serves its own assets through the Worker and needs a deployment. Upgrading from v2026.12.29.1 uses the same database, encryption keys and email settings. There are no new database migrations in this release.
+
+1. Save outstanding local changes first. Extract the ZIP over your existing DuelDoc checkout, keeping your private `cloud/wrangler.jsonc`. The archive has no private configuration or Git history.
+2. Review the included publisher and run these commands with PowerShell 7.2 or later and Node.js 24 or later.
 
 ```powershell
-$installer = Join-Path $HOME 'Downloads\Install-DuelDoc-v2026.12.29.1.ps1'
-Unblock-File -LiteralPath $installer
-& $installer
+Set-Location C:\Layaider\Repositories\DuelDoc
+Unblock-File -LiteralPath .\Publish-Notebook.ps1
+.\Publish-Notebook.ps1
 ```
 
-2. Accept the proposed folder if it is your Dual Doc project. The installer tests the release and lists any unexpected differences. Use **REPLACE** only after checking those files. **LOCAL** installs just the source. **CLOUD** installs it and checks the existing Cloudflare service. Source backups are in a dated sibling directory. They do not include browser notes.
-3. Use **LOGIN** if Wrangler needs a browser sign-in. Pick the account owning dueldoc-notebook. If the local configuration is missing, **CONFIG** saves a private copy using the verified existing D1 database. A tracked private configuration stops publication. Keep it out of Git. Never replace the identity secret to repair a login.
-4. Review the dry run and pending migrations. **DEPLOY** applies pending migrations, sets up email unlock and publishes the editor and Worker. Migration 0004 adds short-lived sign-in receipts and an optional encrypted links field to notes. Existing note bodies and notebook keys remain in place. The installer generates a separate random NOTEBOOK_WRAP_KEY in the Worker on first use only when the key table is empty. Keep the original secret. Never rotate or remove it without a key migration. Install from one workstation at a time. The deployment uses the release template with the verified database, preserves the workers.dev setting and keeps remote variables. Check [the version endpoint](https://notebook.themaptable.com/api/version) for `2026.12.29.1` and open [the branded notebook](https://notebook.themaptable.com/) in your existing Chrome profile.
-5. Check an existing saved note before typing **PUSH** to commit and push the public source on main, or press Enter for LayAider. If the script stops after local installation, resolve the reported issue and rerun it. The installed `Publish-Notebook.ps1` is available for subsequent Worker-only publication.
+3. The publisher runs local tests, verifies the existing Cloudflare account and D1 database, and checks the pending migration list. Use **LOGIN** if Wrangler needs browser sign-in. Pick the account owning the existing notebook. **CONFIG** is offered only when the private configuration is missing. Never commit that file.
+4. Verify the domain, version and dry run. From v2026.12.29.1 expect no pending migrations. **DEPLOY** publishes the Worker and editor. For an older installation, review pending migrations separately before deploying. Keep the original notebook wrapping secret. Check [the version endpoint](https://notebook.themaptable.com/api/version) for `2026.12.29.2`.
+5. Verify a saved note in [the branded editor](https://notebook.themaptable.com/). Commit the public changes and push through LayAider for GitHub Pages. For an installed copy, open **Appearance and app settings → Check for updates** and restart once it offers the new version. Keep site data intact.
 
 ## Editor shortcuts
 
@@ -27,11 +29,14 @@ Open the movable menu and select **Edge** for one full page, **Split** for two r
 
 Open **Notebook** to find a device copy, choose what to sync or sign in. Use the branded site for the integrated account panel. Chrome stores the Pages editor and the branded editor separately. Keep a copy of any drafts on the old site.
 
-### Marked replies
+### Linked replies
 
-Select text in either note and tap **Mark for reply**. Choose a reply, question or attention mark. Tap a highlighted passage to write in the other open note. The response panel shows its name. Thread places answers under the passages in source order. **Next** jumps to an unanswered passage. **Copy reply** in Thread leaves out quotes and unrelated writing. Use **Copy** in the main menu for the full active note.
-
-Editing a passage flags it for review. If a passage disappears, its response stays in the second note. Select a replacement passage and choose **Mark for reply → Relink**, or detach the link in Thread. The text stays editable. Plain text exports omit links. Sync both notes individually and open them together on another device to see the complete thread. Linking a reply never uploads the other note on its own. Update other clients before editing linked notes.
+- Open the message and its reply note together. Select a passage in the message, then choose **Link reply** in the menu or use the reply icon on the divider. Ctrl or Command + Enter does the same. Edge opens Split for direct editing.
+- Tap any highlighted passage to put the cursor in its reply. You can also select text already in the reply note and use **Link reply** again. The selected text becomes the active passage’s answer. A displaced answer stays below the linked sections.
+- Drag a passage by its dots to reorder it with its reply. The menu also provides **Move earlier** and **Move later**. Unlock a protected reference before moving a passage. Linked answers appear in message order, ahead of unrelated writing. The dashed break separates free text.
+- Tap the chain beside a reply to unlink. The passage stays in the original note and its answer moves to free text. **Undo** reverses a paired change in both open notes. Undo intervening edits first.
+- The current palette supplies one soft highlight. Previously coloured categories still load. A dotted underline indicates an edit to the source. If a passage disappears, use **Thread → Relink**, then select replacement text in the message and press **Link reply**.
+- Split’s copy-reply control copies the full ordered reply including free text. Thread’s **Copy reply** includes only linked replies. Plain-text files contain no link metadata. Keep notes on device to save links, then sync both notes separately to reopen them as a pair elsewhere. Linking alone never uploads the other document.
 
 ## Connection and cache recovery
 

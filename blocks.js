@@ -40,36 +40,103 @@ globalThis.ReplyBlocks=(()=>{
   function detach(links,id){
     return make(marks(links).filter(m=>m.id!==id),replies(links).filter(r=>r.id!==id));
   }
+  // Split the plain note into linked replies and the remaining text. Keep any
+  // links to other documents anchored to the text that travels with them.
+  const live=source=>marks(source).filter(m=>!m.missing);
+  function split(source,links,body){
+    const ids=new Set(live(source).map(m=>m.id)),values=new Map();
+    const used=replies(links).filter(r=>ids.has(r.id)&&!r.missing);
+    let free=body,meta=make(marks(links),replies(links).filter(r=>!ids.has(r.id)));
+    for(const r of used.slice().reverse()){
+      if(r.start<0||r.end>free.length||r.end<r.start)throw Error('Review the reply ranges in the plain note.');
+      values.set(r.id,body.slice(r.start,r.end));
+      let a=r.start,b=r.end;
+      // Earlier versions stored the separator on either side of a range.
+      const pre=Math.min(2,r.before||0),post=Math.min(2,r.after||0);
+      if(pre&&a>=pre&&free.slice(a-pre,a)==='\n'.repeat(pre))a-=pre;
+      if(post&&free.slice(b,b+post)==='\n'.repeat(post))b+=post;
+      free=free.slice(0,a)+free.slice(b);
+      meta=shift(meta,a,b,0);
+    }
+    return {free,meta,values};
+  }
+  function join(source,{free,meta,values}){
+    const order=live(source).filter(m=>values.get(m.id));
+    if(order.length+marks(meta).length+replies(meta).length>500)throw Error('This note already has 500 sections.');
+    let prefix='';
+    const list=order.map((m,i)=>{
+      const start=prefix.length;
+      prefix+=values.get(m.id);
+      const end=prefix.length,after=i<order.length-1||free.length?2:0;
+      if(after)prefix+='\n\n';
+      return {id:m.id,start,end,before:0,after};
+    });
+    const tail=shift(meta,0,0,prefix.length);
+    return {body:prefix+free,links:make(marks(tail),[...list,...replies(tail)])};
+  }
   function answer(source,links,body,id,value){
-    const order=marks(source).filter(m=>!m.missing).map(m=>m.id),pos=order.indexOf(id);
-    if(pos<0)throw Error('Relink the passage before replying.');
-    const found=replies(links).find(r=>r.id===id);
-    if(found?.missing)throw Error('Review this reply in Thread before writing.');
-    if(!found&&marks(links).length+replies(links).length>=500)throw Error('This note already has 500 sections.');
-    let start=found?.start,end=found?.end,prefix='',suffix='';
-    if(!found){
-      if(!value)return {body,links};
-      const next=replies(links).find(r=>!r.missing&&order.indexOf(r.id)>pos);
-      start=end=next?.start??body.length;
-      if(start&&!body.slice(0,start).endsWith('\n\n'))prefix=body[start-1]==='\n'?'\n':'\n\n';
-      if(next)suffix='\n\n';
-    }
-    // Remove only generated paragraph separators when clearing a section.
-    if(found&&!value){
-      if(found.before&&body.slice(start-found.before,start)==='\n'.repeat(found.before))start-=found.before;
-      if(found.after&&body.slice(end,end+found.after)==='\n'.repeat(found.after))end+=found.after;
-    }
-    const insert=prefix+value+suffix;
-    const moved=shift(detach(links,id),start,end,insert.length);
-    const list=replies(moved).slice();
-    if(value)list.push({id,start:start+prefix.length,end:start+prefix.length+value.length,
-      before:found?.before??prefix.length,after:found?.after??suffix.length});
-    return {body:body.slice(0,start)+insert+body.slice(end),links:make(marks(moved),list)};
+    if(!live(source).some(m=>m.id===id))throw Error('Select a linked passage first.');
+    const parts=split(source,links,body);
+    parts.values.set(id,value);
+    return join(source,parts);
+  }
+  function freeText(source,links,body,value,selection){
+    const parts=split(source,links,body);
+    parts.meta=rebase(parts.meta,parts.free,value,selection);
+    parts.free=value;
+    return join(source,parts);
+  }
+  function append(parts,value){
+    if(!value)return;
+    parts.free+=(parts.free?'\n\n':'')+value;
+  }
+  function unpair(source,links,body,id){
+    const parts=split(source,links,body);
+    append(parts,parts.values.get(id));
+    return join(detach(source,id),parts);
+  }
+  function assign(source,links,body,target,from,a,b){
+    if(!live(source).some(m=>m.id===target))throw Error('Tap the passage you want to answer first.');
+    const parts=split(source,links,body);
+    const text=from?parts.values.get(from):parts.free;
+    if(!text||a<0||b>text.length||!text.slice(a,b).trim())throw Error('Select existing reply text first.');
+    const value=text.slice(a,b),old=parts.values.get(target);
+    if(from===target&&a===0&&b===text.length)return {body,links};
+    if(!from&&[...marks(parts.meta),...replies(parts.meta)].some(m=>!m.missing&&a<m.end&&b>m.start))
+      throw Error('That text is linked to another passage. Unlink it first.');
+    // Remove the adjacent paragraph break, never the text on either side.
+    if(text.slice(b,b+2)==='\n\n')b+=2;
+    else if(a>=2&&text.slice(a-2,a)==='\n\n')a-=2;
+    const rest=text.slice(0,a)+text.slice(b);
+    if(from)parts.values.set(from,rest);
+    else{parts.free=rest;parts.meta=shift(parts.meta,a,b,0)}
+    append(parts,from===target?rest:old);
+    parts.values.set(target,value);
+    return join(source,parts);
+  }
+  function move(links,body,id,index){
+    const slots=live(links),order=slots.slice(),was=order.findIndex(m=>m.id===id);
+    if(was<0||index<0||index>=slots.length||was===index)return {links,body};
+    order.splice(index,0,order.splice(was,1)[0]);
+    let value='',p=0;
+    const next=slots.map((slot,i)=>{
+      value+=body.slice(p,slot.start);p=slot.end;
+      const m=order[i],start=value.length;
+      value+=body.slice(m.start,m.end);
+      return {...m,start,end:value.length};
+    });
+    const adjust=r=>{
+      const prev=slots.findLastIndex(s=>s.end<=r.start);
+      if(prev<0)return r;
+      const d=next[prev].end-slots[prev].end;
+      return {...r,start:r.start+d,end:r.end+d};
+    };
+    return {body:value+body.slice(p),links:make([...next,...marks(links).filter(m=>m.missing).map(adjust)],replies(links).map(adjust))};
   }
   function copy(source,links,body){
     const answers=marks(source).map(m=>replies(links).find(r=>r.id===m.id&&!r.missing))
       .filter(Boolean).map(r=>body.slice(r.start,r.end)).filter(s=>s.trim());
     return answers.join('\n\n');
   }
-  return {marks,replies,rebase,mark,detach,answer,copy};
+  return {split,join,assign,unpair,move,live,freeText,marks,replies,rebase,mark,detach,answer,copy};
 })();
