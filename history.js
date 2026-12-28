@@ -1,5 +1,6 @@
 // Each pane owns its history. A step stores changed text and both selection ranges.
-function createEditorHistory(editor, onChange) {
+function createEditorHistory(editor, onChange, readLinks=()=>null, restoreLinks=()=>{}) {
+  let metadata=readLinks();
   const past = [], future = [];
   let text = editor.value, before = null, previousType = '', lastTime = 0;
   let composing = false, compositionStart = false;
@@ -9,7 +10,7 @@ function createEditorHistory(editor, onChange) {
 
   function record(type = '') {
     const next = editor.value;
-    if (next === text) return;
+    if (next === text && readLinks()===metadata) return;
     let start = 0, oldEnd = text.length, newEnd = next.length;
     while (start < oldEnd && start < newEnd && text[start] === next[start]) start++;
     while (oldEnd > start && newEnd > start && text[oldEnd - 1] === next[newEnd - 1]) {
@@ -25,16 +26,18 @@ function createEditorHistory(editor, onChange) {
       last.edits.push(edit);
       last.after = selection();
     } else {
-      past.push({ before: from, after: selection(), edits: [edit] });
+      past.push({ fromLinks:metadata, before: from, after: selection(), edits: [edit] });
       if (past.length > 150) past.shift();
     }
+    const beforeRange=before&&[...before,type];
     compositionStart = false;
     previousType = type;
     lastTime = now;
     text = next;
     before = null;
     future.length = 0;
-    onChange();
+    onChange(false, beforeRange);
+    past.at(-1).toLinks=metadata=readLinks();
   }
 
   function travel(redo) {
@@ -52,6 +55,8 @@ function createEditorHistory(editor, onChange) {
     (redo ? past : future).push(step);
     previousType = '';
     before = null;
+    metadata=redo?step.toLinks:step.fromLinks;
+    restoreLinks(metadata);
     onChange(true);
   }
 
@@ -75,6 +80,7 @@ function createEditorHistory(editor, onChange) {
     beginCommand() { before = selection(); },
     finishCommand() { record('command'); },
     reset() {
+      metadata=readLinks();
       past.length = future.length = 0;
       text = editor.value;
       previousType = '';

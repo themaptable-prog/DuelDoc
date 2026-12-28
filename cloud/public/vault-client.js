@@ -22,7 +22,7 @@ export async function resumeNotebook() {
   if(state.state!=='signed-in')return {state:state.state};
   const {account,proof}=state;
   const saved=await rememberedKey(account,proof);
-  if(!saved && state.freshEmail && (state.emailUnlock||!proof))return {state:'email'};
+  if(state.freshEmail && (state.emailUnlock||!proof))return {state:'email'};
   if(!saved)return state.transfer && proof ? {state:'pairing'} : {state:'unlock'};
   const key=saved.key;
   return {state:'ready',account,emailEnabled:state.emailUnlock,request:(operation,values)=>notebookRequest({operation,values},account,key)};
@@ -40,11 +40,14 @@ export async function notebookRequest(msg,owner,k) {
   if(operation==='get') {
     const row=await call(path);
     const [title,body]=await Promise.all(['title','body'].map(field=>open(k,[owner,row.id,row.rev,field],row[field])));
-    return {id:row.id,rev:row.rev,title,body};
+    const note={id:row.id,rev:row.rev,title,body};
+    if(row.links)note.links=JSON.parse(await open(k,[owner,row.id,row.rev,'links'],row.links));
+    return note;
   }
   if(operation==='put') {
     const [title,body]=await Promise.all(['title','body'].map(field=>seal(k,[owner,v.id,v.base+1,field],v[field])));
-    return call(path,'PUT',{title,body,base:v.base});
+    const links=v.links?await seal(k,[owner,v.id,v.base+1,'links'],JSON.stringify(v.links)):null;
+    return call(path,'PUT',{title,body,links,base:v.base});
   }
   if(operation==='delete') return call(path,'DELETE',{base:v.base});
   throw Error('Unknown notebook action.');

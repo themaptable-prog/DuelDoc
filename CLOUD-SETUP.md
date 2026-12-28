@@ -6,32 +6,38 @@ If a browser still opens your notes, keep its data intact. Save important drafts
 
 If email unlock is already enabled, no setup is needed. Otherwise, after updating, open the same notebook in that browser. Choose **Notebook → Account & devices → Enable email unlock** once. If the key only exists on paper or in your password manager, sign in and choose **Use my recovery key** first. Early browsers with non-exportable keys require the original recovery key to enrol. If those browsers can still read the notes, export copies while possible. A pre-upgrade notebook without a usable key cannot be recovered by email.
 
-## Publish v2026.12.28.4 from the existing Windows checkout
+## Publish v2026.12.29.1 from the existing Windows checkout
 
 1. Use PowerShell 7.2 or newer, Node.js 24 or newer with npm, and your existing checkout. Keep the original private `cloud/wrangler.jsonc` and Cloudflare secrets. Review the installer in Downloads before unblocking this file.
 
 ```powershell
-$installer = Join-Path $HOME 'Downloads\Install-DuelDoc-v2026.12.28.4.ps1'
+$installer = Join-Path $HOME 'Downloads\Install-DuelDoc-v2026.12.29.1.ps1'
 Unblock-File -LiteralPath $installer
 & $installer
 ```
 
 2. Accept the proposed folder if it is your Dual Doc project. The installer tests the release and lists any unexpected differences. Use **REPLACE** only after checking those files. **LOCAL** installs just the source. **CLOUD** installs it and checks the existing Cloudflare service. Source backups are in a dated sibling directory. They do not include browser notes.
 3. Use **LOGIN** if Wrangler needs a browser sign-in. Pick the account owning dueldoc-notebook. If the local configuration is missing, **CONFIG** saves a private copy using the verified existing D1 database. A tracked private configuration stops publication. Keep it out of Git. Never replace the identity secret to repair a login.
-4. Review the dry run and pending migrations. **DEPLOY** applies pending migrations, sets up email unlock and publishes the editor and Worker. Migration 0003 adds two tables. The installer generates a separate random NOTEBOOK_WRAP_KEY in the Worker on first use only when the key table is empty. Keep the original secret. Never rotate or remove it without a key migration. Install from one workstation at a time. The deployment uses the release template with the verified database, preserves the workers.dev setting and keeps remote variables. Check [the version endpoint](https://notebook.themaptable.com/api/version) for `2026.12.28.4` and open [the branded notebook](https://notebook.themaptable.com/) in your existing Chrome profile.
+4. Review the dry run and pending migrations. **DEPLOY** applies pending migrations, sets up email unlock and publishes the editor and Worker. Migration 0004 adds short-lived sign-in receipts and an optional encrypted links field to notes. Existing note bodies and notebook keys remain in place. The installer generates a separate random NOTEBOOK_WRAP_KEY in the Worker on first use only when the key table is empty. Keep the original secret. Never rotate or remove it without a key migration. Install from one workstation at a time. The deployment uses the release template with the verified database, preserves the workers.dev setting and keeps remote variables. Check [the version endpoint](https://notebook.themaptable.com/api/version) for `2026.12.29.1` and open [the branded notebook](https://notebook.themaptable.com/) in your existing Chrome profile.
 5. Check an existing saved note before typing **PUSH** to commit and push the public source on main, or press Enter for LayAider. If the script stops after local installation, resolve the reported issue and rerun it. The installed `Publish-Notebook.ps1` is available for subsequent Worker-only publication.
 
 ## Editor shortcuts
 
-Open the movable menu and select **Edge** for one full page, **Split** for two resizable documents, **Thread** for replies under individual paragraphs, or **Workspace** for the file toolbar. Use **Reply to a message** to start a pair of device notes. Use **Compare notes** for existing documents. **Appearance and app settings** contains themes, fonts, offline updates and the movable menu switch. The bottom handle restores hidden controls. Styling inserts plain-text Markdown and offers a preview.
+Open the movable menu and select **Edge** for one full page, **Split** for two resizable documents, or **Thread** for marked passages and their replies. Tap the side tab in Edge to preview the other note. Pull it inward for Split. Move it to the other edge from the menu. Use **Reply to a message** to start a pair of device notes. Use **Compare notes** for existing documents. **Appearance and app settings** contains themes, fonts, offline updates and the movable menu switch. The bottom handle restores hidden controls. Styling inserts plain-text Markdown and offers a preview.
 
 Open **Notebook** to find a device copy, choose what to sync or sign in. Use the branded site for the integrated account panel. Chrome stores the Pages editor and the branded editor separately. Keep a copy of any drafts on the old site.
+
+### Marked replies
+
+Select text in either note and tap **Mark for reply**. Choose a reply, question or attention mark. Tap a highlighted passage to write in the other open note. The response panel shows its name. Thread places answers under the passages in source order. **Next** jumps to an unanswered passage. **Copy reply** in Thread leaves out quotes and unrelated writing. Use **Copy** in the main menu for the full active note.
+
+Editing a passage flags it for review. If a passage disappears, its response stays in the second note. Select a replacement passage and choose **Mark for reply → Relink**, or detach the link in Thread. The text stays editable. Plain text exports omit links. Sync both notes individually and open them together on another device to see the complete thread. Linking a reply never uploads the other note on its own. Update other clients before editing linked notes.
 
 ## Connection and cache recovery
 
 - On the branded site, choose **Appearance and app settings → Refresh app files** or open [the repair page](https://notebook.themaptable.com/repair) in the same Chrome profile after publishing this release. Click **Refresh app files** and wait for the version confirmation. Then reopen the editor. This refreshes Dual Doc’s offline files without removing cookies, device copies or saved keys. It cannot bring back data already erased.
 - If the version endpoint also fails with a hostname error, try a different network and retry once the hostname resolves. Repair needs an online connection. Keep the installation and site data in place.
-- A pending request lasts ten minutes. The requesting browser can resume after a reload when IndexedDB is available. The matching temporary key stays on that browser. If storage is blocked, keep the tab open. Return to the original requesting browser after approval. The browser that reads the email may be a different device.
+- A pending request lasts ten minutes. The requesting tab can resume after reload with session storage. A different tab cannot complete the waiting sign-in using the email link alone. Choose **Check approval** in the original tab if needed. After verification the requesting app loads the encrypted index before reporting **Notebook ready**. The initial unlock can retry up to three times within two minutes after a lost response. Use **Connection help → Copy safe status** to diagnose a stalled request. If storage is blocked, keep the tab open. Return to the original requesting browser after approval. The browser that reads the email may be a different device.
 - If you lose the connection while opening the email, reconnect and choose **Retry connection** if needed. Approve only after comparing the codes. If you refreshed the email approval page, reopen the original link. It is single-use. If the link was already approved, return to the requesting device before starting another request.
 - During an outage, downloaded copies remain available. The app caches only public files. Live sign-in, device approval and downloads still need the notebook service.
 
@@ -72,7 +78,7 @@ The original two-pane editor runs on both hosts. Each address has its own device
 
 ### Split controls
 
-Use the layout icon for stacked or side-by-side notes. The arrows exchange positions while preserving the reference, its lock and the reply. The chain toggles scrolling together by percentage through each document. Drag the centre grip to resize, or tap it to expand the reply. The equals sign restores a 50/50 split. Small screens move secondary controls into **Menu → Compare notes**. Use **Swap roles** there only when you want to change which note is the reference.
+Use the layout icon for stacked or side-by-side notes. The arrows exchange positions while preserving the reference, its lock and the reply. The chain toggles scrolling together by percentage through each document. Drag the centre grip to resize, or tap it for a 50/50 split. The arrow keys adjust size and Enter or Space resets it. Use **Expand active note** to return to one note. Small screens move secondary controls into **Menu → Compare notes**. Use **Swap roles** there only when you want to change which note is the reference.
 
 ## Copies and privacy
 
@@ -87,7 +93,7 @@ Use the layout icon for stacked or side-by-side notes. The arrows exchange posit
 1. Open **Notebook → Connect notebook** or **Unlock notebook → Unlock by email**. Enter the email used to sync these notes. New notebooks use email unlock by default.
 2. Open the email in any browser and approve only if the code matches the original request. Return to the requesting browser. The email reader never receives the notebook key. Verification and unlock do not require another device.
 3. Select your synced note. If you choose **Remember me on this personal device**, that browser can reopen the notebook during its session. For a temporary login request a fresh email after closing or reloading the editor. Downloaded device copies remain available locally.
-4. As a backup, you can use your recovery key or choose **Request device approval** and select the matching request from **Account & devices → Approve device** on a trusted browser.
+4. As a backup, you can use your recovery key or choose **Recovery options → Request device approval** and select the matching request from **Account & devices → Approve device** on a trusted browser.
 
 ## Set up the Gmail sender on a fresh installation
 

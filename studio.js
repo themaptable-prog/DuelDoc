@@ -8,8 +8,9 @@ function mountStudio(core){
   try{saved=JSON.parse(localStorage.getItem(store))||{}}catch{}
   const valid=(v,values,d)=>values.includes(v)?v:d;
   const system=matchMedia('(prefers-color-scheme: dark)');
-  let mode=valid(saved.mode,['edge','work','split','thread'],core.split?'split':'edge');
+  let mode=valid(saved.mode,['edge','split','thread'],core.split?'split':'edge');
   let ref=valid(saved.ref,[1,2],core.split?core.first:3-core.active);
+  let edgeSide=saved.edgeSide==='left'?'left':'right';
   let flipped=saved.flipped===true;
   let protectedRef=saved.protectedRef===true,ratio=Math.max(15,Math.min(85,Number(saved.ratio)||43));
   let scheme=valid(saved.scheme,['dark','light','auto'],core.dark?'dark':'light');
@@ -28,7 +29,7 @@ function mountStudio(core){
     toastTimer=setTimeout(()=>$('toast').hidden=true,2900);
   };
   function save(){
-    try{localStorage.setItem(store,JSON.stringify({mode,ref,flipped,protectedRef,ratio,scheme,palette,typeface}))}catch{}
+    try{localStorage.setItem(store,JSON.stringify({mode,edgeSide,ref,flipped,protectedRef,ratio,scheme,palette,typeface}))}catch{}
   }
   function theme(){
     core.dark=scheme==='auto'?system.matches:scheme==='dark';
@@ -48,14 +49,16 @@ function mountStudio(core){
   $('wrapLines').onchange=()=>$('btnWrap').click();
   system.addEventListener('change',()=>{if(scheme==='auto'){theme();core.renderView()}});
   function refreshAccess(){
-    const split=mode==='split',inThread=mode==='thread',work=mode==='work';
+    const split=mode==='split',inThread=mode==='thread';
     const floating=$('showFloat').checked&&!split&&!inThread&&!zen;
-    dock.hidden=!floating;action('peek',dock).hidden=work;
-    $('restoreMenu').hidden=!zen&&(floating||split||inThread||work);
+    dock.hidden=!floating;$('edgeTab').hidden=mode!=='edge'||zen;
+    $('edgeTab').dataset.side=edgeSide;
+    $('edgeSide').textContent=edgeSide==='left'?'Move tab to right edge':'Move tab to left edge';
+    showSelection();
+    $('restoreMenu').hidden=!zen&&(floating||split||inThread);
     $('restoreMenu').setAttribute('aria-label',zen?'Restore controls':'Menu');
     document.body.classList.toggle('zen',zen);
     document.body.classList.toggle('show-pad',pad&&!zen&&!inThread);
-    document.body.classList.toggle('work-dual',work&&core.split);
     $('divider').hidden=!split;
     thread.hidden=!inThread;
     $('workspace').hidden=inThread;
@@ -100,6 +103,7 @@ function mountStudio(core){
     }
     splitControls();setRatio(ratio);refreshAccess();theme();
     if(mode==='thread')drawThread();
+    for(const id of [1,2])paint(id);
     activeChanged();save();
   }
   function setRatio(v){
@@ -108,6 +112,7 @@ function mountStudio(core){
     $('grip').setAttribute('aria-valuenow',ratio);
   }
   function activeChanged(){
+    showSelection();
     $('btnIndent').disabled=$('btnOutdent').disabled=active().readOnly;
     for(const id of [1,2])$('paneBadge'+id).textContent=editors[id].readOnly?'Protected':id===core.active?'Active':'';
   }
@@ -116,22 +121,24 @@ function mountStudio(core){
     closePeek();zen=false;pad=false;
     const from=mode;
     if(from==='edge'&&['thread','split'].includes(next)&&!text(ref)&&text(reply())){ref=reply();id=reply()}
-    if(next==='edge'&&from==='work'&&core.split)ref=core.first;
     mode=next;
-    if(next==='thread'){id=reply();protectedRef=true}
-    const dual=mode==='split'||(mode==='work'&&core.split);
+    if(next==='thread'){
+      if(!B.marks(links(ref)).length&&B.marks(links(reply())).length){ref=reply();protectedRef=false}
+      id=reply();
+    }
+    const dual=mode==='split';
     core.configure(id,dual?ref:id,dual);
-    if(mode==='thread')drawThread();
     save();
   }
   function opened(id,beside){
-    if(beside&&mode!=='work'){mode='split';ref=core.first;protectedRef=false}
+    if(beside){mode='split';ref=core.first;protectedRef=false}
     if(mode==='thread')mode='edge';
     zen=false;
   }
   function replaced(id){
     if(id===ref&&mode!=='thread')protectedRef=false;
-    threadData=null;
+    if($('response').open)$('response').close();
+    if($('markOptions').open)$('markOptions').close();
     if(mode==='thread')queueMicrotask(()=>{if(mode==='thread')drawThread()});
     draw();
   }
@@ -142,11 +149,11 @@ function mountStudio(core){
     $('stats').textContent=(value.match(/\S+/g)||[]).length+' words · '+value.length+' characters'+(active().readOnly?' · Protected':'');
     $('saveState').textContent=documents[core.active].writeError||(
       documents[core.active].library?'Device note · Manage syncing in Notebook':'Local draft · Use Notebook to keep a device note');
+    action('mark',menu).hidden=mode==='thread';
     $('modeHint').textContent={
-      edge:'Hold the eye to peek. Tap to compare. Drag the menu to move it.',
-      split:'Drag the centre to resize or tap for the reply. Arrows swap positions. The chain links scrolling.',
-      thread:'Reply under each paragraph. Copy reply leaves out the original.',
-      work:'Use the notebook, file controls and cursor tools together.'
+      edge:'Tap the edge tab to peek or pull it inward for Split.',
+      split:'Drag the grip to resize. Tap it for equal sizes.',
+      thread:'Select passages in Edge or Split. Copy reply includes only linked answers.',
     }[mode];
     for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.do===mode);
     for(const id of ['btnUndo','btnRedo'])action(id,menu).disabled=$(id).disabled;
@@ -170,22 +177,30 @@ function mountStudio(core){
     if(!$('peekLayer').hidden)return closePeek();
     const other=3-core.active;
     $('peekText').textContent=text(other)||'The other document is empty. Open the notebook to choose a note.';
-    $('peekLayer').hidden=false;dock.classList.add('peeking');
+    $('markSelection').hidden=true;$('peekLayer').hidden=false;dock.classList.add('peeking');
     $('peekText').scrollTop=editors[other].scrollTop;
     action('peek',$('peekLayer')).querySelector('span').textContent='Back';
   }
   function closePeek(){
     if(!$('peekLayer').hidden)editors[3-core.active].scrollTop=$('peekText').scrollTop;
-    $('peekLayer').hidden=true;dock.classList.remove('peeking');$('peekText').textContent='';
+    $('peekLayer').hidden=true;showSelection();dock.classList.remove('peeking');$('peekText').textContent='';
   }
-  const eye=action('peek',dock);
-  let holdTimer,held=false;
-  eye.onpointerdown=e=>{
-    e.preventDefault();held=false;eye.setPointerCapture(e.pointerId);
-    holdTimer=setTimeout(()=>{held=true;peek()},260);
+  const tab=$('edgeTab');
+  let dragged=false;
+  tab.onpointerdown=e=>{
+    if(!e.isPrimary)return;
+    dragged=false;tab.setPointerCapture(e.pointerId);
+    const distance=f=>(f.clientX-e.clientX)*(edgeSide==='left'?1:-1);
+    tab.onpointermove=f=>{tab.style.transform='translateX('+Math.max(0,Math.min(distance(f),54))*(edgeSide==='left'?1:-1)+'px)'};
+    tab.onpointerup=tab.onpointercancel=f=>{
+      tab.onpointermove=tab.onpointerup=tab.onpointercancel=null;
+      tab.style.transform='';
+      dragged=f.type==='pointerup'&&distance(f)>35;
+      if(dragged)change('split');
+    };
   };
-  eye.onpointercancel=eye.onpointerup=()=>{clearTimeout(holdTimer);if(held)closePeek()};
-  eye.oncontextmenu=e=>e.preventDefault();
+  tab.onclick=e=>{if(!dragged||!e.detail)peek()};
+  function equalize(){setRatio(50);core.alignScroll(core.active);save()}
   const grip=$('grip');
   grip.onpointerdown=e=>{
     e.preventDefault();grip.setPointerCapture(e.pointerId);
@@ -201,46 +216,197 @@ function mountStudio(core){
     grip.onpointerup=grip.onpointercancel=f=>{
       grip.onpointerup=grip.onpointercancel=grip.onpointermove=null;save();
       if(moved)core.alignScroll(core.active);
-      if(!moved&&f.type==='pointerup')change('edge',reply());
+      if(!moved&&f.type==='pointerup')equalize();
     };
   };
   grip.onkeydown=e=>{
-    if(e.key==='Enter'||e.key===' ')change('edge',reply());
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();equalize()}
     if(e.key.startsWith('Arrow')){e.preventDefault();setRatio(ratio+(['ArrowDown','ArrowRight'].includes(e.key)?5:-5));core.alignScroll(core.active);save()}
   };
-  // Keep the actual reply in the normal editor. Empty sections never become sent text.
-  let threadData=null,writingThread=false;
-  const pieces=t=>t.split(/\n(?:[ \t]*\n)*/).filter(x=>x.trim());
-  function fit(t){t.style.height='1px';t.style.height=(t.scrollHeight+2)+'px'}
-  function fitAll(){if(mode==='thread')for(const t of rows.querySelectorAll('textarea'))fit(t)}
-  function drawThread(){
-    if(threadData&&threadData.source===text(ref)&&threadData.reply===text(reply())&&threadData.id===reply())return fitAll();
-    const quotes=pieces(text(ref)),values=text(reply()).split('\n\n');
-    if(quotes.length>500||values.length>500){change('split');toast('More than 500 paragraphs. Using Split for this document.');return}
-    const state=threadData={source:text(ref),reply:text(reply()),id:reply(),values};
-    const y=rows.scrollTop;rows.replaceChildren();
-    for(let i=0;i<Math.max(1,quotes.length,values.length);i++){
-      const group=document.createElement('section');
-      if(quotes[i]){
-        const quote=document.createElement('button');quote.className='excerpt';quote.textContent=quotes[i];quote.setAttribute('aria-expanded','true');
-        quote.onclick=()=>quote.setAttribute('aria-expanded',String(!quote.classList.toggle('short')));
-        group.append(quote);
-      }
-      const t=document.createElement('textarea');t.rows=1;t.value=values[i]||'';t.placeholder='Write a reply…';
-      t.setAttribute('aria-label','Reply section '+(i+1));t.autocapitalize='sentences';
-      t.oninput=()=>{
-        if(state!==threadData)return;
-        values[i]=t.value;state.reply=values.join('\n\n');
-        const id=state.id;writingThread=true;
-        try{histories[id].beginCommand();editors[id].value=state.reply;histories[id].finishCommand()}finally{writingThread=false}
-        const top=rows.scrollTop;fit(t);rows.scrollTop=top;
-      };
-      group.append(t);rows.append(group);
+  const B=ReplyBlocks,links=id=>documents[id].links;
+  const marks=id=>B.marks(links(id)),answers=id=>B.replies(links(id));
+  const section=(id,m)=>text(id).slice(m.start,m.end);
+  const answerFor=m=>answers(reply()).find(a=>a.id===m.id);
+  const element=(type,label)=>{const e=document.createElement(type);e.textContent=label;return e};
+  let writing=false,current=null;
+  function commit(id,meta,body=text(id)){
+    const h=histories[id];h.beginCommand();
+    documents[id].nextLinks=meta;
+    if(body!==text(id))editors[id].value=body;
+    h.finishCommand();
+    delete documents[id].nextLinks;
+  }
+  function source(id){
+    if(ref===id)return;
+    ref=id;protectedRef=false;
+    if(mode==='split'){flipped=!flipped;core.configure(id,id,true)}
+    else core.renderView();
+  }
+  function options(id,existing){
+    const t=editors[id],start=existing?.start??t.selectionStart,end=existing?.end??t.selectionEnd;
+    const chosen=existing||marks(id).find(m=>m.start===start&&m.end===end&&!m.missing);
+    if(mode==='thread'||start===end||!text(id).slice(start,end).trim()){
+      if(mode==='thread')change('split',ref);
+      return toast('Select a passage in a note first');
     }
+    const doc=documents[id],original=text(id);
+    $('selectedText').textContent=original.slice(start,end);
+    $('destination').textContent='Replies go into '+name(3-id)+'.';
+    $('removeMark').hidden=!chosen;
+    function apply(kind,key=chosen?.id||crypto.randomUUID()){
+      if(core.busy||doc!==documents[id]||text(id)!==original)return $('markOptions').close();
+      try{
+        const meta=kind?B.mark(links(id),{id:key,start,end,kind}):B.detach(links(id),key);
+        $('markOptions').close();source(id);commit(id,meta);
+        t.setSelectionRange(end,end);showSelection();
+        toast(kind?'Marked · Tap the passage to reply':'Mark removed · Reply text kept');
+      }catch(e){$('destination').textContent=e.message}
+    }
+    for(const b of $('markOptions').querySelectorAll('[data-kind]')){
+      b.setAttribute('aria-pressed',b.dataset.kind===chosen?.kind);
+      b.onclick=()=>apply(b.dataset.kind);
+    }
+    $('removeMark').onclick=()=>apply(null);
+    const list=$('relinkList');list.replaceChildren();
+    if(!chosen)for(const a of answers(3-id)){
+      if(a.missing||marks(id).some(m=>m.id===a.id&&!m.missing))continue;
+      const b=element('button','Relink · '+section(3-id,a).slice(0,70));
+      b.onclick=()=>apply('Reply',a.id);list.append(b);
+    }
+    modal('markOptions');
+  }
+  function showSelection(){
+    const t=active();
+    $('markSelection').hidden=zen||mode==='thread'||t.selectionStart===t.selectionEnd||!$('peekLayer').hidden;
+  }
+  $('markSelection').onpointerdown=e=>e.preventDefault();
+  $('markSelection').onclick=()=>options(core.active);
+  document.addEventListener('selectionchange',showSelection);
+  // Mirrors paint only colour. Native text, selection, keyboard and scrolling stay in the textarea.
+  const layers={};
+  function align(id){
+    const t=editors[id],layer=layers[id];
+    if(layer.hidden||!t.clientWidth)return;
+    const css=getComputedStyle(t);
+    for(const prop of ['padding','font','letterSpacing','whiteSpace','overflowWrap','tabSize','lineHeight','textAlign','wordSpacing','direction'])
+      layer.style[prop]=css[prop];
+    layer.style.width=t.clientWidth+'px';layer.style.height=t.clientHeight+'px';
+    layer.scrollTop=t.scrollTop;layer.scrollLeft=t.scrollLeft;
+  }
+  function decorated(id){
+    const list=marks(id).filter(m=>!m.missing);
+    if(id===reply())for(const a of answers(id)){
+      const m=marks(ref).find(m=>m.id===a.id&&!m.missing);
+      if(m&&!a.missing)list.push({...a,kind:m.kind,answer:true});
+    }
+    return list.sort((a,b)=>a.start-b.start);
+  }
+  function paint(id){
+    const layer=layers[id],value=text(id);
+    const visible=decorated(id);
+    layer.replaceChildren();layer.hidden=!visible.length;
+    if(layer.hidden)return;
+    let p=0;
+    for(const m of visible){
+      const span=element('span',section(id,m));span.dataset.kind=m.kind;
+      if(m.changed)span.className='review';
+      if(m.answer)span.className='linkedAnswer';
+      layer.append(value.slice(p,m.start),span);p=m.end;
+    }
+    layer.append(value.slice(p)+'\u200b');align(id);
+  }
+  for(const id of [1,2]){
+    const t=editors[id],layer=layers[id]=document.createElement('div');
+    layer.className='markLayer';layer.hidden=true;layer.setAttribute('aria-hidden','true');t.after(layer);
+    new ResizeObserver(()=>align(id)).observe(t);
+    t.addEventListener('scroll',()=>{layer.scrollTop=t.scrollTop;layer.scrollLeft=t.scrollLeft});
+    t.addEventListener('select',showSelection);
+    t.addEventListener('click',e=>{
+      showSelection();
+      if(t.selectionStart!==t.selectionEnd||core.busy)return;
+      const index=Array.from(layer.children).findIndex(span=>Array.from(span.getClientRects()).some(r=>
+        e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom));
+      if(index<0)return;
+      const m=decorated(id)[index];
+      if(!m||m.answer)return;
+      source(id);respond(m);
+    });
+  }
+  function writeAnswer(m,field){
+    const id=reply();
+    writing=true;
+    try{
+      const v=B.answer(links(ref),links(id),text(id),m.id,field.value);
+      commit(id,v.links,v.body);
+    }catch(e){field.value=answerFor(m)?section(id,answerFor(m)):'';alert(e.message)}
+    finally{writing=false}
+  }
+  function respond(m){
+    if(answerFor(m)?.missing){change('thread');return toast('Review the edited reply in Thread')}
+    current=m.id;
+    $('responseTitle').textContent=m.kind+' · '+name(reply());
+    $('passage').textContent=(m.changed?'Edited · ':'')+section(ref,m);
+    const t=$('answerText'),a=answerFor(m);
+    t.value=a?section(reply(),a):'';
+    t.oninput=()=>writeAnswer(m,t);
+    $('editMark').onclick=()=>{$('response').close();options(ref,m)};
+    modal('response');t.focus();t.setSelectionRange(t.value.length,t.value.length);
+  }
+  function nextReply(){
+    const all=marks(ref).filter(m=>!m.missing);
+    const idx=all.findIndex(m=>m.id===current)+1;
+    const m=all.slice(idx).concat(all.slice(0,idx)).find(m=>!answerFor(m)||!section(reply(),answerFor(m)).trim());
+    if(!m)return toast(all.length?'All passages answered':'Select text and mark it for reply');
+    if(mode!=='thread')return respond(m);
+    const t=Array.from(rows.querySelectorAll('textarea')).find(t=>t.dataset.block===m.id);
+    if(t){t.focus();t.scrollIntoView({block:'center'})}
+  }
+  function fit(t){t.style.height='1px';t.style.height=(t.scrollHeight+2)+'px'}
+  function fitAll(){
+    if(mode==='thread'){for(const t of rows.querySelectorAll('textarea'))fit(t)}
+    else for(const id of [1,2])align(id);
+  }
+  function drawThread(){
+    const y=rows.scrollTop;rows.replaceChildren();
+    const all=marks(ref);
+    if(!all.some(m=>!m.missing)){
+      const help=element('p','Select text in either note and choose Mark for reply. Each marked passage gets a space here. Your other writing stays in its note.');
+      const go=element('button','Select passages in Split');go.onclick=()=>change('split',ref);
+      rows.append(help,go);
+    }
+    const review=(m,a)=>{
+      const group=element('section',''),hint=element('p',a?.missing?'Reply edited outside Thread. Review the plain note.':'Source unavailable. Select a new passage and choose Relink, or open the original note.');
+      const detach=element('button','Detach · Keep text');
+      detach.onclick=()=>{
+        if(a)commit(reply(),B.detach(links(reply()),a.id));
+        if(m)commit(ref,B.detach(links(ref),m.id));
+      };
+      const relink=element('button',a?.missing?'Review reply':'Relink');
+      relink.onclick=()=>{change('split',a?.missing?reply():ref);toast(a?.missing?'Review your edited text in the reply note':'Select the new passage, then choose Mark for reply')};
+      group.append(hint);
+      if(a&&!a.missing)group.append(element('p',section(reply(),a)));
+      group.append(relink,detach);rows.append(group);
+    };
+    for(const m of all){
+      const a=answerFor(m);
+      if(m.missing||a?.missing){review(m,a);continue}
+      const group=element('section',''),label=element('button',m.kind+(m.changed?' · Review edit':''));
+      label.onclick=()=>{change('split',ref);options(ref,m)};
+      const quote=element('button',section(ref,m));quote.className='excerpt';quote.setAttribute('aria-expanded','true');
+      quote.onclick=()=>quote.setAttribute('aria-expanded',String(!quote.classList.toggle('short')));
+      const t=document.createElement('textarea');t.rows=1;t.dataset.block=m.id;
+      t.value=a?section(reply(),a):'';t.placeholder='Write a reply…';
+      t.setAttribute('aria-label','Reply to '+section(ref,m).slice(0,70));
+      t.onfocus=()=>current=m.id;
+      t.oninput=()=>{writeAnswer(m,t);const top=rows.scrollTop;fit(t);rows.scrollTop=top};
+      group.append(label,quote,t);rows.append(group);
+    }
+    for(const a of answers(reply()))if(!all.some(m=>m.id===a.id))review(null,a);
     fitAll();rows.scrollTop=y;
   }
-  function changed(id,restored){
-    if(mode==='thread'&&!writingThread)drawThread();
+  function changed(id){
+    paint(id);if(id===ref)paint(reply());showSelection();
+    if(mode==='thread'&&!writing)drawThread();
   }
   window.addEventListener('resize',fitAll);
   window.visualViewport?.addEventListener('resize',fitAll);
@@ -264,7 +430,7 @@ function mountStudio(core){
       if(!$('composer').open||$('original').value!==original)return toast('Message and draft saved in Notebook');
       $('composer').close();$('original').value='';ref=1;mode='edge';
       for(const [i,row] of [a,b].entries())core.useDocument(i+1,row.title,row.body,'\n',null,false,row.id);
-      protectedRef=true;quiet=false;rows.classList.remove('quiet');threadData=null;
+      protectedRef=true;quiet=false;rows.classList.remove('quiet');
       core.setFileBusy(false);change($('replyMode').value,2);
       if(mode==='thread')rows.querySelector('textarea')?.focus();else focus(2);
       window.dispatchEvent(new CustomEvent('notebook-edited',{detail:{linked:false}}));
@@ -308,13 +474,16 @@ function mountStudio(core){
     button?.closest('dialog')?.close();
     if(k==='close')return;
     if(k==='menu')return showMenu();
-    if(k==='peek'){if(held&&button===eye){held=false;return}held=false;return peek()}
+    if(k==='peek')return peek();
+    if(k==='side'){edgeSide=edgeSide==='left'?'right':'left';refreshAccess();save();return}
+    if(k==='mark')return options(core.active);
+    if(k==='next')return nextReply();
     if(core.busy)return;
-    if(['edge','work','split','thread'].includes(k))return change(k);
+    if(['edge','split','thread'].includes(k))return change(k);
     if(k==='solo')return change('edge');
     if(k==='switch'){change('edge',3-core.active);return}
     if(k==='copyReply'||k==='copy'){
-      if(mode==='thread'&&threadData)return copy(threadData.values.filter(v=>v?.trim()).join('\n\n'));
+      if(k==='copyReply'&&B.marks(links(ref)).length)return copy(B.copy(links(ref),links(reply()),text(reply())));
       return copy(text(k==='copy'?core.active:reply()));
     }
     if(k==='lock'){protectedRef=!protectedRef;if(mode==='thread')change('split');else core.renderView();toast(protectedRef?'Reference protected':'Reference editable');return}
@@ -327,11 +496,6 @@ function mountStudio(core){
     }
     if(k==='swap'){ref=reply();return change('split',reply())}
     if(k==='pair')return pairMenu();
-    if(k==='equal'){
-      setRatio(50);
-      if(mode!=='split')change('split');
-      core.alignScroll(core.active);save();return;
-    }
     if(k==='orientation'||k==='linked'){
       if(mode!=='split')change('split');
       $(k==='orientation'?'btnLayout':'btnSyncScroll').click();
@@ -344,7 +508,7 @@ function mountStudio(core){
     if(k==='settings')return $('btnOptions').click();
     if(k==='zen'){zen=!zen;refreshAccess();if(zen)toast('Tap the bottom handle to restore controls');return}
     if(k==='pad'){if(mode==='thread')change('edge',reply());pad=!pad;refreshAccess();focus(core.active);return}
-    if(k==='respond'){$('replyMode').value=mode==='work'?'split':mode;modal('composer');return}
+    if(k==='respond'){$('replyMode').value=mode;modal('composer');return}
     if(k==='styled'){if(mode==='thread')change('edge',reply());return reading()}
     if(k==='export')return window.editorLibrary.exportFile();
     if(k==='create'){if(mode==='thread')change('edge');$('btnNotebook').click();$('createNote').click();return}

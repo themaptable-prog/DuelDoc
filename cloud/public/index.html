@@ -1,17 +1,24 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Notebook · DuelDoc</title><link rel="stylesheet" href="/notebook.css"><script type="module" src="/notebook.js"></script></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Notebook · Dual Doc</title><link rel="stylesheet" href="/notebook.css"><script type="module" src="/notebook.js"></script><link rel="icon" href="./favicon.ico">
+<link rel="icon" type="image/png" sizes="16x16" href="./icon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="./icon-48.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta property="og:image" content="https://notebook.themaptable.com/DualDoc.png">
+<meta property="og:image:width" content="400"><meta property="og:image:height" content="200">
+<script src="./account-theme.js"></script></head>
 <body><main>
 <header><h1>Dual Doc</h1><div class="actions"><button id="backup" hidden>Show recovery key</button><button id="devices" hidden>Approve device</button><button id="lock" hidden>Lock</button><button id="logout" hidden>Sign out</button></div></header>
 <section id="login" hidden><h2>Sign in or create an account</h2><form id="emailForm"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required maxlength="254"><p>Open the email anywhere. Confirm the matching code to unlock your notes here.</p><label><input type="checkbox" id="trustLogin"> Remember me on this personal device</label><p>New notebooks use email unlock. The service keeps an encrypted copy of your key and can retrieve it after approval. Anyone controlling your email can access your synced notes. Older notebooks need one-time setup.</p><button class="primary">Send sign-in link</button></form></section>
-<section id="pending" hidden><h2>Check your email</h2><p>Open the link on any device. Approve only if the code matches this screen.</p><output class="code" id="code"></output><p id="pendingPrint" class="device-code" hidden></p><p>This browser will sign in automatically. The link lasts 10 minutes.</p><label><input type="checkbox" id="rememberPending"> Remember me on this personal device</label><button id="cancel">Cancel request</button></section>
+<section id="pending" hidden><h2>Check your email</h2><p id="otherTab" hidden>A request is active in another tab. Finish there or cancel it below to start over.</p><p id="pendingHint">Open the link on any device. Approve only if the code matches this screen.</p><output class="code" id="code"></output><p id="pendingPrint" class="device-code" hidden></p><p>This browser will sign in automatically. The link lasts 10 minutes.</p><label><input type="checkbox" id="rememberPending"> Remember me on this personal device</label><button class="primary" id="checkNow">Check approval</button> <button id="cancel">Cancel request</button></section>
 <section id="unlock" hidden><h2 id="keyTitle">Unlock notebook</h2><p id="unlockInfo"></p><button class="primary" id="emailAgain">Unlock by email</button>
-<div id="pairPanel" hidden><p>Backup options</p>
+<details id="recoveryOptions"><summary>Recovery options</summary><div id="pairPanel" hidden>
 <button id="startPair">Request device approval</button>
 <div id="waiting" hidden><p>On your trusted device, choose <strong>Notebook → Account &amp; devices → Approve device</strong> and compare this device code.</p><output id="pairPrint" class="device-code"></output><p id="pairStatus" role="status"></p><button id="cancelPair">Cancel device request</button></div>
 </div><div id="quickCreate" hidden><p>On a personal device you can store the key here automatically. Keep a recovery copy before clearing this browser.</p><button class="primary" id="trustCreate">Trust this device and create notebook</button></div><details id="manualSetup"><summary>Use a recovery key</summary><form id="keyForm">
 <p id="keyHint"></p><div id="newKey" hidden><label for="generated">Your recovery key</label><input class="key" id="generated" readonly><div class="actions"><button type="button" id="copyKey">Copy key</button></div><label><input type="checkbox" id="backedUp"> I have saved my key somewhere I can access from another device.</label></div>
 <div id="existingKey"><label for="keyInput">Recovery key</label><input class="key" id="keyInput" type="password" autocomplete="off" spellcheck="false"></div>
 <label><input type="checkbox" id="remember"> Remember the key on this device</label>
-<div class="actions"><button class="primary" id="keySubmit">Unlock</button></div></form></details></section>
+<div class="actions"><button class="primary" id="keySubmit">Unlock</button></div></form></details></details></section>
 <dialog id="backupDialog" aria-labelledby="backupTitle">
 <h2 id="backupTitle">Your recovery key</h2>
 <p>Anyone with this key and account access can read your notes. Save it privately in a password manager. It hides in one minute or when you switch tabs.</p>
@@ -44,4 +51,4 @@
 <button type="button" id="returnEditor" class="primary" hidden>Return to editor</button>
 <a id="openEditor" href="/" class="button" target="_top">Open Dual Doc</a></section>
 <p id="status" role="status" aria-live="polite">Connecting…</p><button id="retry" hidden>Retry connection</button>
-</main></body></html>
+<details class="help"><summary>Connection help</summary><p>Keep the requesting tab open. Use the latest matching email. Backup pairing uses a different code.</p><button id="support">Copy safe status</button><p id="report" hidden></p></details></main></body></html>

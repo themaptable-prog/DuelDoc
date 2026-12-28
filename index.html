@@ -3,10 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <title>Dual Doc v2026.12.28.4</title>
+  <title>Dual Doc v2026.12.29.1</title>
   <meta name="theme-color" content="#121212">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icon-192.png">
+  <link rel="icon" href="./favicon.ico">
+<link rel="icon" type="image/png" sizes="16x16" href="./icon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="./icon-48.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta property="og:image" content="https://notebook.themaptable.com/DualDoc.png">
+<meta property="og:image:width" content="400"><meta property="og:image:height" content="200">
   <style>
     :root {
       --bg-color: #121212;
@@ -455,7 +461,7 @@
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
-<symbol id="i-equal" viewBox="0 0 24 24"><path d="M5 8h14M5 16h14"/></symbol>
+
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16" />
   <path d="M4 12h16" />
   <path d="M4 19h16" /></symbol>
@@ -623,14 +629,14 @@
 </defs></svg>
 
   <div id="app">
-    <aside id="shelf"><div class="wordmark"><span class="booklogo"></span>Dual Doc</div>
-    <button type="button" data-do="btnNotebook" aria-label="Notebook" title="Notebook"><svg class="ico" aria-hidden="true"><use href="#i-notebook-text"/></svg><span>Notebook</span></button><button type="button" data-do="create" aria-label="New device note" title="New device note"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>New device note</span></button><h3>On this device</h3><div id="recent"></div><button type="button" data-do="settings" aria-label="Settings" title="Settings"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button></aside>
+    <button id="edgeTab" aria-label="Peek at other note. Drag inward to split" title="Peek at other note · Drag inward for Split" hidden><span></span></button>
+    <button id="markSelection" hidden>Mark for reply</button>
     <section id="peekLayer" hidden><div tabindex="0" id="peekText"></div><div class="strip"><button type="button" data-do="split" aria-label="Split" title="Split"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>Split</span></button><button type="button" data-do="switch" aria-label="Switch" title="Switch"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg><span>Switch</span></button><button type="button" data-do="peek" aria-label="Back" title="Back"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg><span>Back</span></button></div></section>
-    <section id="thread" hidden><div id="points"></div><div class="strip"><button type="button" data-do="quotes" aria-label="Toggle quotes" title="Toggle quotes"><svg class="ico" aria-hidden="true"><use href="#i-eye-off"/></svg></button><button type="button" data-do="copyReply" aria-label="Copy reply" title="Copy reply"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy reply</span></button><button type="button" data-do="solo" aria-label="Reply full screen" title="Reply full screen"><svg class="ico" aria-hidden="true"><use href="#i-maximize"/></svg></button><button type="button" data-do="menu" aria-label="Menu" title="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button></div></section>
+    <section id="thread" hidden><div id="points"></div><div class="strip"><button type="button" data-do="next" aria-label="Next unanswered">Next</button><button type="button" data-do="quotes" aria-label="Toggle quotes" title="Toggle quotes"><svg class="ico" aria-hidden="true"><use href="#i-eye-off"/></svg></button><button type="button" data-do="copyReply" aria-label="Copy reply" title="Copy reply"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy reply</span></button><button type="button" data-do="solo" aria-label="Reply full screen" title="Reply full screen"><svg class="ico" aria-hidden="true"><use href="#i-maximize"/></svg></button><button type="button" data-do="menu" aria-label="Menu" title="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button></div></section>
     <button id="restoreMenu" hidden aria-label="Restore menu" title="Restore menu"></button>
     <div id="toast" role="status" hidden></div>
     <!-- Multi-Line Floating Top Menu (File & Multi-Doc Controls) -->
-    <header class="top-bar" id="topBar">
+    <header class="top-bar" id="topBar" hidden inert>
       <div class="file-info">
 <button type="button" data-do="menu" aria-label="Menu" title="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
         <input type="text" id="activeDocTitle" aria-label="Document title" maxlength="150" class="file-title-input" value="new 1.txt" spellcheck="false" title="Click to rename document" />
@@ -671,9 +677,9 @@
         <button type="button" data-do="solo" aria-label="Expand active note" title="Expand active note"><svg class="ico" aria-hidden="true"><use href="#i-maximize"/></svg></button>
         <button type="button" data-do="orientation" aria-label="Place side by side" title="Place side by side"><svg class="ico" aria-hidden="true"><use href="#i-columns-2"/></svg></button>
         <button type="button" data-do="flip" aria-label="Swap pane positions" title="Swap pane positions"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg></button>
-        <button id="grip" aria-label="Resize notes" role="separator" aria-valuemin="15" aria-valuemax="85" tabindex="0" title="Drag to resize · Tap for reply"><i></i></button>
+        <button id="grip" aria-label="Resize notes. Tap or press Enter for equal sizes" role="separator" aria-valuemin="15" aria-valuemax="85" tabindex="0" title="Drag to resize · Tap for equal sizes"><i></i></button>
         <button type="button" data-do="linked" aria-label="Scroll together" title="Scroll together"><svg class="ico" aria-hidden="true"><use href="#i-unlink"/></svg></button>
-        <button type="button" data-do="equal" aria-label="Equal sizes" title="Equal sizes"><svg class="ico" aria-hidden="true"><use href="#i-equal"/></svg></button>
+        
         <button type="button" data-do="copyReply" aria-label="Copy reply" title="Copy reply"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg></button>
         <button type="button" data-do="menu" aria-label="Menu" title="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
       </div>
@@ -728,12 +734,13 @@
   </div>
 
   <!-- Minimalist Circle Menu Toggle -->
-  <div id="dock"><button type="button" data-do="peek" aria-label="Peek at other note" title="Peek at other note"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg></button><button id="btnToggleMenus" title="Menu · Drag to move" aria-label="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button></div>
+  <div id="dock"><button id="btnToggleMenus" title="Menu · Drag to move" aria-label="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button></div>
   <dialog id="actions" class="replace-dialog">
     <header><span class="booklogo"></span><h2>Dual Doc</h2><button type="button" data-do="settings" aria-label="Settings" title="Settings"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg></button><button type="button" data-do="close" aria-label="Close" title="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></header>
     <div class="menucontent">
-      <div class="choices" id="modes"><button type="button" data-do="edge" aria-label="Edge" title="Edge"><svg class="ico" aria-hidden="true"><use href="#i-panel-right-open"/></svg><span>Edge</span></button><button type="button" data-do="split" aria-label="Split" title="Split"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>Split</span></button><button type="button" data-do="thread" aria-label="Thread" title="Thread"><svg class="ico" aria-hidden="true"><use href="#i-messages-square"/></svg><span>Thread</span></button><button type="button" data-do="work" aria-label="Workspace" title="Workspace"><svg class="ico" aria-hidden="true"><use href="#i-panel-left"/></svg><span>Workspace</span></button></div>
+      <div class="choices" id="modes"><button type="button" data-do="edge" aria-label="Edge" title="Edge"><svg class="ico" aria-hidden="true"><use href="#i-panel-right-open"/></svg><span>Edge</span></button><button type="button" data-do="split" aria-label="Split" title="Split"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>Split</span></button><button type="button" data-do="thread" aria-label="Thread" title="Thread"><svg class="ico" aria-hidden="true"><use href="#i-messages-square"/></svg><span>Thread</span></button></div>
       <p id="modeHint"></p>
+      <div class="quick"><button type="button" data-do="side" id="edgeSide"></button><button type="button" data-do="mark">Mark selection</button></div>
       <div class="choices primaryActions"><button type="button" data-do="btnNotebook" aria-label="Notebook" title="Notebook"><svg class="ico" aria-hidden="true"><use href="#i-notebook-text"/></svg><span>Notebook</span></button><button type="button" data-do="btnNew" aria-label="New" title="New"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>New</span></button><button type="button" data-do="btnSave" aria-label="Save" title="Save"><svg class="ico" aria-hidden="true"><use href="#i-save"/></svg><span>Save</span></button><button type="button" data-do="copy" aria-label="Copy" title="Copy"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
       <label class="field">Active document<input type="text" id="docName" maxlength="150" autocomplete="off"></label>
       <div id="stats"></div>
@@ -742,8 +749,22 @@
       <small id="saveState"></small>
     </div>
   </dialog>
+  <dialog class="replace-dialog" id="markOptions">
+    <header><h2>Mark a passage</h2><button data-do="close">Close</button></header>
+    <p id="selectedText"></p><p id="destination"></p>
+    <div class="menulist">
+      <button data-kind="Reply">Mark for reply</button><button data-kind="Question">Question</button>
+      <button data-kind="Attention">Needs attention</button><button id="removeMark">Remove mark</button>
+    </div><div id="relinkList"></div>
+  </dialog>
+  <dialog class="replace-dialog" id="response">
+    <header><h2 id="responseTitle">Reply</h2><button data-do="close">Done</button></header>
+    <p class="excerpt" id="passage"></p>
+    <textarea id="answerText" aria-label="Your reply" placeholder="Write a reply…"></textarea>
+    <div class="quick"><button id="editMark">Edit mark</button><button data-do="next">Next</button><button data-do="thread">Thread</button></div>
+  </dialog>
   <dialog class="replace-dialog" id="pairOptions"><header><h2>Compare notes</h2><button type="button" data-do="close" aria-label="Close" title="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></header><p id="pairInfo"></p>
-  <div class="menulist"><button type="button" data-do="openFirst" aria-label="Choose reference" title="Choose reference"><svg class="ico" aria-hidden="true"><use href="#i-book-open"/></svg><span>Choose reference</span></button><button type="button" data-do="openSecond" aria-label="Choose reply" title="Choose reply"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg><span>Choose reply</span></button><button type="button" data-do="flip" aria-label="Swap pane positions" title="Swap pane positions"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg><span>Swap pane positions</span></button><button type="button" data-do="solo" aria-label="Expand active note" title="Expand active note"><svg class="ico" aria-hidden="true"><use href="#i-maximize"/></svg><span>Expand active note</span></button><button type="button" data-do="swap" aria-label="Swap roles" title="Swap roles"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg><span>Swap roles</span></button><button type="button" data-do="lock" aria-label="Protect reference" title="Protect reference"><svg class="ico" aria-hidden="true"><use href="#i-lock-open"/></svg><span>Protect reference</span></button><button type="button" data-do="orientation" aria-label="Switch orientation" title="Switch orientation"><svg class="ico" aria-hidden="true"><use href="#i-columns-2"/></svg><span>Switch orientation</span></button><button type="button" data-do="linked" aria-label="Link scrolling" title="Link scrolling"><svg class="ico" aria-hidden="true"><use href="#i-link-2"/></svg><span>Link scrolling</span></button><button type="button" data-do="equal" aria-label="Equal sizes" title="Equal sizes"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>Equal sizes</span></button><button type="button" data-do="split" aria-label="View split" title="View split"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>View split</span></button><button type="button" data-do="thread" aria-label="Reply by paragraph" title="Reply by paragraph"><svg class="ico" aria-hidden="true"><use href="#i-messages-square"/></svg><span>Reply by paragraph</span></button></div></dialog>
+  <div class="menulist"><button type="button" data-do="openFirst" aria-label="Choose reference" title="Choose reference"><svg class="ico" aria-hidden="true"><use href="#i-book-open"/></svg><span>Choose reference</span></button><button type="button" data-do="openSecond" aria-label="Choose reply" title="Choose reply"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg><span>Choose reply</span></button><button type="button" data-do="flip" aria-label="Swap pane positions" title="Swap pane positions"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg><span>Swap pane positions</span></button><button type="button" data-do="solo" aria-label="Expand active note" title="Expand active note"><svg class="ico" aria-hidden="true"><use href="#i-maximize"/></svg><span>Expand active note</span></button><button type="button" data-do="swap" aria-label="Swap roles" title="Swap roles"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg><span>Swap roles</span></button><button type="button" data-do="lock" aria-label="Protect reference" title="Protect reference"><svg class="ico" aria-hidden="true"><use href="#i-lock-open"/></svg><span>Protect reference</span></button><button type="button" data-do="orientation" aria-label="Switch orientation" title="Switch orientation"><svg class="ico" aria-hidden="true"><use href="#i-columns-2"/></svg><span>Switch orientation</span></button><button type="button" data-do="linked" aria-label="Link scrolling" title="Link scrolling"><svg class="ico" aria-hidden="true"><use href="#i-link-2"/></svg><span>Link scrolling</span></button><button type="button" data-do="split" aria-label="View split" title="View split"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>View split</span></button><button type="button" data-do="thread" aria-label="View marked replies" title="View marked replies"><svg class="ico" aria-hidden="true"><use href="#i-messages-square"/></svg><span>View marked replies</span></button></div></dialog>
   <dialog class="replace-dialog" id="composer"><header><h2>Reply to a message</h2><button type="button" data-do="close" aria-label="Close" title="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></header>
     <p>Paste the message below. It and your new reply will open as two device notes. Existing device notes stay in your notebook.</p>
     <textarea id="original" placeholder="Paste or type the message…" aria-label="Original message"></textarea>
@@ -810,7 +831,7 @@
     <label class="field">Text<select id="typeface"><option value="sans">Sans serif</option><option value="mono">Monospace</option><option value="serif">Serif</option></select></label>
     <label><input type="checkbox" id="wrapLines"> Wrap lines</label>
     <p id="appSource"></p>
-    <label><input type="checkbox" id="showFloat" checked> Show movable menu in Edge and Workspace</label>
+    <label><input type="checkbox" id="showFloat" checked> Show movable menu in Edge</label>
     <div class="actions">
       <button class="btn" id="installApp">Install app</button>
       <button class="btn" id="checkUpdate">Check for updates</button>
@@ -839,6 +860,7 @@
   <script src="./note-index.js"></script>
   <script src="./device-notes.js"></script>
   <script src="./history.js"></script>
+  <script src="./blocks.js"></script>
   <script src="./studio.js"></script>
   <script src="./floating.js" defer></script>
   <script src="./notebook-launch.js" defer></script>
@@ -919,12 +941,15 @@
         redoButton.disabled = editors[activeDocId].readOnly || !histories[activeDocId].canRedo();
       }
       for (const id of [1, 2]) {
-        histories[id] = createEditorHistory(editors[id], (restored = false) => {
-          updateDocumentText(id);
+        histories[id] = createEditorHistory(editors[id], (restored = false, range) => {
+          updateDocumentText(id,range);
           if (activeDocId === id) updateHistoryButtons();
           if (restored && activeDocId === id) resetShift();
           studio?.changed(id,restored);
-        });
+        }, () => {
+          const doc=documents[id];
+          return doc && 'nextLinks' in doc ? doc.nextLinks : doc?.links ?? null;
+        }, links => { documents[id].nextLinks=links; });
       }
       undoButton.onclick = () => histories[activeDocId].travel(false);
       redoButton.onclick = () => histories[activeDocId].travel(true);
@@ -1028,6 +1053,7 @@
           text,
           savedName: name,
           savedText: (draft ? draft.dirty : legacyText !== null) ? null : text,
+          links:draft?.links??null,
           copyOnly: draft?.copyOnly ?? !/\.txt$/i.test(name),
           lineEnding: lineEnding === '\r\n' || lineEnding === '\r' ? lineEnding : '\n',
           handle: null,
@@ -1046,13 +1072,15 @@
           return;
         }
         const { name, text, copyOnly, lineEnding } = doc;
-        writeStorage(draftKey(id), JSON.stringify({ name, text, dirty: isDirty(doc), copyOnly, lineEnding }));
+        writeStorage(draftKey(id), JSON.stringify({ name, text, links:doc.links, dirty: isDirty(doc), copyOnly, lineEnding }));
       }
 
-      function updateDocumentText(id) {
+      function updateDocumentText(id,range) {
         const doc = documents[id];
         const text = editors[id].value;
-        if (doc.text !== text) {
+        if (doc.text !== text || 'nextLinks' in doc) {
+          doc.links='nextLinks' in doc?doc.nextLinks:ReplyBlocks.rebase(doc.links,doc.text,text,range);
+          delete doc.nextLinks;
           doc.text = text;
           persistDocument(id);
         }
@@ -1307,8 +1335,8 @@
           `Once you’ve saved the download for “${doc.name}”, you can replace this draft.`, 'Replace') === 'discard';
       }
 
-      function useDocument(id, name, text, lineEnding = '\n', handle = null, copyOnly = false, library = null) {
-        documents[id] = { name, text, savedName: name, savedText: text, copyOnly, lineEnding, handle, library, storedName:name,storedText:text };
+      function useDocument(id, name, text, lineEnding = '\n', handle = null, copyOnly = false, library = null, links = null) {
+        documents[id] = { name, text, savedName: name, savedText: text, copyOnly, lineEnding, handle, library, links, storedLinks:JSON.stringify(links), storedName:name,storedText:text };
         replaceEditorText(id, text);
         studio?.replaced(id);
         setDocumentName(id, name);
@@ -1698,20 +1726,20 @@
       navEnd.addEventListener('click', () => moveCursor('end'));
 
       function loadLibrary(id,row){
-        useDocument(id,row.title,row.body,'\n',null,false,row.id);
+        useDocument(id,row.title,row.body,'\n',null,false,row.id,row.links??null);
       }
       function queueDeviceEdit(id,doc){
-        const title=doc.name, body=doc.text;
-        if(title===doc.storedName && body===doc.storedText && !doc.writing && !doc.writeError) return;
+        const title=doc.name, body=doc.text, links=doc.links, meta=JSON.stringify(links);
+        if(title===doc.storedName && body===doc.storedText && meta===doc.storedLinks && !doc.writing && !doc.writeError) return;
         doc.pendingWrites=(doc.pendingWrites||0)+1;
         doc.writing=(doc.writing||Promise.resolve()).then(async()=>{
-          if(title===doc.storedName && body===doc.storedText) return;
+          if(title===doc.storedName && body===doc.storedText && meta===doc.storedLinks) return;
           const written=await deviceNotes.change(doc.library,row=>{
-            if(!row || row.title!==doc.storedName || row.body!==doc.storedText)
+            if(!row || row.title!==doc.storedName || row.body!==doc.storedText || JSON.stringify(row.links??null)!==doc.storedLinks)
               throw Error('This device copy changed in another tab. Use Notebook → Keep active document on device to save a separate copy.');
-            return {...row,title,body,dirty:true,updated:Date.now()};
+            return {...row,title,body,links,dirty:true,updated:Date.now()};
           });
-          doc.storedName=title;doc.storedText=body;doc.savedName=title;doc.savedText=body;
+          doc.storedLinks=meta;doc.storedName=title;doc.storedText=body;doc.savedName=title;doc.savedText=body;
           doc.writeError=null;
           window.dispatchEvent(new CustomEvent('notebook-edited',{detail:{linked:!!written.account}}));
         }).catch(error=>{
@@ -1720,7 +1748,7 @@
         }).finally(()=>{if(--doc.pendingWrites===0) doc.writing=null;});
       }
       window.editorLibrary={
-        snapshot(){const id=activeDocId, doc=documents[id];return {id,doc,title:doc.name,body:editors[id].value};},
+        snapshot(){const id=activeDocId, doc=documents[id];return {id,doc,title:doc.name,links:doc.links,body:editors[id].value};},
         async create(title){
           if(fileBusy) return false;
           const id=activeDocId;
@@ -1756,18 +1784,18 @@
         canRemove(ref){
           return ![1,2].some(id=>{
             const doc=documents[id];
-            return doc?.library===ref && (doc.pendingWrites || doc.writeError || doc.text!==doc.storedText || doc.name!==doc.storedName);
+            return doc?.library===ref && (doc.pendingWrites || doc.writeError || doc.text!==doc.storedText || doc.name!==doc.storedName || JSON.stringify(doc.links)!==doc.storedLinks);
           });
         },
         attach(snapshot,row){
-          if(documents[snapshot.id]!==snapshot.doc || snapshot.doc.text!==snapshot.body || snapshot.doc.name!==snapshot.title) return;
+          if(documents[snapshot.id]!==snapshot.doc || snapshot.doc.text!==snapshot.body || snapshot.doc.name!==snapshot.title || snapshot.doc.links!==snapshot.links) return;
           loadLibrary(snapshot.id,row);
         },
         refresh(row){
           for(const id of [1,2]){
             const doc=documents[id];
             if(doc?.library===row.id && !doc.writing && !doc.writeError &&
-              (doc.text!==row.body || doc.name!==row.title)) loadLibrary(id,row);
+              (doc.text!==row.body || doc.name!==row.title || JSON.stringify(row.links??null)!==doc.storedLinks)) loadLibrary(id,row);
           }
         },
         exportFile(){

@@ -203,3 +203,68 @@ test('missing or changed Worker secret fails closed without resetting enrolled n
   f.env.NOTEBOOK_WRAP_KEY=original;
   assert.equal((await b.post('unlock')).data.code,code);
 });
+
+test('only the requesting tab can retry an interrupted unlock, up to acknowledgement',async()=>{
+  const {call,mailbox,sqlite}=setup(),email='phone@example.test',client=crypto.randomUUID();
+  const start=await call('start','POST',{email,client,emailUnlock:true});
+  const token=new URL(mailbox.at(-1).link).hash.slice(1);
+  const stage=async()=> (await call('progress','POST',{token})).data;
+  assert.deepEqual(await stage(),{stage:'pending'});
+  assert.equal((await call('approve','POST',{token})).status,200);
+  assert.equal((await call('approve','POST',{token})).status,410);
+  assert.deepEqual(await stage(),{stage:'approved'});
+  const {account,ticket}= (await call('me','GET',null,start.cookie)).data;
+  assert.equal(ticket,start.data.ticket);
+  const post=(op,data)=>call('email/'+op,'POST',data,start.cookie,account);
+  const code=generateCode(),key=await importCode(code);
+  const proof=await seal(key,[account,'vault'],'DuelDoc notebook v1');
+  assert.equal((await post('create',{client,code,proof})).status,201);
+  assert.equal((await post('unlock',{client:ticket})).status,403);
+  assert.equal((await post('finish',{})).status,403);
+  assert.equal((await post('unlock',{client})).data.code,code);
+  assert.deepEqual(await stage(),{stage:'opening'});
+  assert.equal((await post('unlock',{client})).data.code,code);
+  assert.ok(!JSON.stringify(sqlite.prepare('SELECT * FROM login_progress').all()).includes(client));
+  assert.equal((await post('finish',{client})).status,200);
+  assert.deepEqual(await stage(),{stage:'ready'});
+  assert.equal((await post('unlock',{client})).status,403);
+  assert.equal((await call('me')).data.state,'signed-out');
+  await post('lock',{});
+  assert.deepEqual(await stage(),{stage:'expired'});
+});
+test('pending starts reject duplicates and explicit replacement retires the old link',async()=>{
+  const {call,mailbox}=setup();
+  const begin=(cookie,replace=false)=>call('start','POST',{email:'test@example.test',client:crypto.randomUUID(),emailUnlock:true,replace},cookie);
+  const a=await begin();
+  assert.equal((await begin(a.cookie)).status,409);
+  assert.equal(mailbox.length,1);
+  const b=await begin(a.cookie,true);
+  assert.equal(b.status,202);
+  const [token,second]=mailbox.map(m=>new URL(m.link).hash.slice(1));
+  assert.equal((await call('approval','POST',{token})).status,410);
+  assert.deepEqual((await call('progress','POST',{token})).data,{stage:'replaced'});
+  assert.equal((await call('approve','POST',{token:second})).status,200);
+  assert.equal((await call('me','GET',null,b.cookie)).data.state,'signed-in');
+});
+test('encrypted links survive download and older clients cannot erase them',async t=>{
+  const {call,signin,sqlite}=setup();
+  const {account,cookie}=await signin('notes@example.test');
+  const key=await importCode(generateCode()), id=crypto.randomUUID();
+  const proof=await seal(key,[account,'vault'],'DuelDoc notebook v1');
+  await call('vault','POST',{proof},cookie,account);
+  const {notebookRequest}=await import('../public/vault-client.js');
+  t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    const result=await call(url.slice(5),opts.method,opts.body&&JSON.parse(opts.body),cookie,account);
+    return Response.json(result.data,{status:result.status});
+  });
+  const links={marks:[],replies:[{id:crypto.randomUUID(),start:0,end:6}]};
+  const write=(base,l)=>notebookRequest({operation:'put',values:{id,base,title:'Reply',body:'Friday',links:l}},account,key);
+  await write(0,links);
+  const row=sqlite.prepare('SELECT * FROM notes').get();
+  assert.ok(!row.links.includes(links.replies[0].id));
+  assert.deepEqual((await notebookRequest({operation:'get',values:{id}},account,key)).links,links);
+  const old={base:1,title:row.title,body:row.body};
+  assert.equal((await call('notes/'+id,'PUT',old,cookie,account)).status,409);
+  await write(1,null);
+  assert.equal(sqlite.prepare('SELECT links FROM notes').get().links,null);
+});

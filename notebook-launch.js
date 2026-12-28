@@ -130,15 +130,6 @@
     entries=index.merge(visible,remote,account);
     connection();
     if(dialog.open)draw();
-    const recent=el('recent');recent.replaceChildren();
-    for(const row of index.select(entries,'device','','recent')){
-      const b=button((row.local.pinned?'★ ':'')+row.title,async()=>{
-        if(await editor.open(row.local))editor.focus();
-      });
-      const detail=document.createElement('small');
-      detail.textContent=(row.local.collection?row.local.collection+' · ':'')+row.state;
-      b.append(detail);recent.append(b);
-    }
   }
   function forgetList(){
     clearTimeout(expiry);
@@ -368,7 +359,7 @@
       if(ticket!==session)throw Error('Reconnect before downloading this note.');
       if(existing) return existing;
       const id=crypto.randomUUID();
-      return library.change(id,()=>({id,account,remoteId:entry.id,title:full.title,body:full.body,rev:full.rev,dirty:false,updated:entry.updated*1000 || Date.now()}));
+      return library.change(id,()=>({id,account,remoteId:entry.id,title:full.title,body:full.body,links:full.links??null,rev:full.rev,dirty:false,updated:entry.updated*1000 || Date.now()}));
     });
   }
   async function syncOne(note,account,ticket) {
@@ -380,19 +371,19 @@
     }else if(note.dirty && (current || !note.rev)){
       if(!note.title.trim() || note.title.length>150 || new TextEncoder().encode(note.body).length>256*1024)
         throw Error('Cloud notes need a title of 1–150 characters and at most 256 KiB of text.');
-      saved=await call('put',{id:note.remoteId,title:note.title,body:note.body,base:note.rev});
+      saved=await call('put',{id:note.remoteId,title:note.title,body:note.body,links:note.links??null,base:note.rev});
     }
     if(ticket!==session)return;
     return library.change(note.id,local=>{
       if(ticket!==session || !local || local.account!==account || local.remoteId!==note.remoteId || local.rev!==note.rev)return;
       if(!current && local.rev)return {...local,issue:'Deleted in cloud. Your device copy is retained.'};
       if(latest){
-        if(local.dirty && (latest.title!==local.title || latest.body!==local.body))
+        if(local.dirty && (latest.title!==local.title || latest.body!==local.body || JSON.stringify(latest.links??null)!==JSON.stringify(local.links??null)))
           return {...local,issue:'Edited on both devices'};
-        return {...local,title:latest.title,body:latest.body,rev:latest.rev,updated:current.updated*1000 || Date.now(),dirty:false,issue:null};
+        return {...local,title:latest.title,body:latest.body,links:latest.links??null,rev:latest.rev,updated:current.updated*1000 || Date.now(),dirty:false,issue:null};
       }
       if(saved){
-        const edited=local.title!==note.title || local.body!==note.body;
+        const edited=local.title!==note.title || local.body!==note.body || JSON.stringify(local.links??null)!==JSON.stringify(note.links??null);
         return {...local,rev:saved.rev,dirty:edited,issue:null};
       }
       if(local.issue)return {...local,issue:null};
@@ -661,7 +652,7 @@
     const snap=editor.snapshot();
     if(snap.doc.library && !snap.doc.writeError){tell('This note is already on this device.');return;}
     const id=crypto.randomUUID();
-    const note=await library.change(id,()=>({id,title:snap.title,body:snap.body,account:null,rev:0,dirty:false,updated:Date.now()}));
+    const note=await library.change(id,()=>({id,title:snap.title,body:snap.body,links:snap.links??null,account:null,rev:0,dirty:false,updated:Date.now()}));
     editor.attach(snap,note);resetFilters();expanded=id;await render();tell(owner?'Saved on this device. Choose Sync this note for access elsewhere.':'Saved on this device. Connect your notebook to sync.');
   });
   window.addEventListener('notebook-save',run(async()=>{if(owner)await synchronize();}));

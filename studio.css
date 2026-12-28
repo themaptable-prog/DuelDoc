@@ -16,7 +16,7 @@ button:disabled{cursor:default;opacity:.4}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 input,textarea,#peekText,#reader *{user-select:text;-webkit-user-select:text}
 .ico{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;width:20px;height:20px;pointer-events:none;flex:none;vertical-align:middle}
-#app{--padH:0px} .top-bar,.bottom-bar,.pane-header,#shelf{display:none}
+#app{--padH:0px} .top-bar,.bottom-bar,.pane-header{display:none}
 .workspace{top:0;bottom:var(--padH);gap:0;touch-action:auto;transition:none;background:var(--bg-color)}
 .doc-pane{min-width:0;min-height:0;outline:none!important}
 .editor-container{padding:0;min-width:0}
@@ -76,10 +76,6 @@ body:not(.side) [data-do=flip] svg{transform:rotate(90deg)}
 @container splitbar (max-width:156px) and (max-height:156px){
  #divider [data-do=linked]{display:none}
 }
-body[data-view=work]:not(.zen) .top-bar{display:flex;position:absolute;padding:9px 14px;gap:8px}
-body[data-view=work]:not(.zen) .workspace{top:var(--top-bar-height);gap:1px;background:var(--border-color)}
-body[data-view=work].work-dual:not(.zen) .pane-header{display:flex;background:var(--surface-color);min-height:36px;font-size:.856rem}
-body[data-view=work].work-dual .pane-header span:first-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .file-title-input{font-size:1rem}
 .top-bar .button-group,.bar-row,.bar-row .button-group{flex-wrap:nowrap}
 .top-bar .button-group,.bar-row{overflow-x:auto}
@@ -88,23 +84,12 @@ body[data-view=work].work-dual .pane-header span:first-child{min-width:0;white-s
 .bottom-bar{padding:4px;gap:2px}.bottom-bar .bar-row{justify-content:safe center}
 .btn{font:500 14px/1.3 system-ui,sans-serif;padding:7px 10px;min-height:38px;border-radius:9px}
 .btn.modifier-single{color:var(--bg-color)}
-@media(min-width:980px){
- body[data-view=work]:not(.zen) #shelf{display:flex;position:absolute;inset:0 auto 0 0;width:258px;flex-direction:column;gap:6px;padding:18px 12px;border-right:1px solid var(--border-color);background:var(--surface-color)}
- body[data-view=work]:not(.zen) :is(.workspace,.top-bar,.bottom-bar){left:258px}
- #shelf button{width:100%;text-align:left;justify-content:start;min-height:44px;padding:8px 12px;font-size:.94rem}
- #shelf h3{font-size:.76rem;color:var(--muted);font-weight:600;letter-spacing:.07em;text-transform:uppercase;margin:18px 10px 3px}
- #recent{flex:1;min-height:0;overflow:auto}
- #recent button{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- #recent small{display:block;color:var(--muted);margin-top:5px;font-size:.796rem}
- .wordmark{justify-content:start;gap:10px;font-size:1.32rem;font-weight:680;letter-spacing:-.035em;margin:6px 10px 20px}
-}
+
 .zen #divider{height:1px;background:var(--border-color);border:none}
 .zen.side #divider{height:auto;width:1px}
 .zen #divider>*,.zen #thread .strip{display:none}
 .zen #workspace .doc-pane.active-pane:after{display:none}
 .booklogo{position:relative;display:inline-block;width:27px;height:26px;flex:none}
-.booklogo:before,.booklogo:after{position:absolute;content:'';inset:2px 14px 1px 1px;background:var(--ink);transform:skewY(16deg);border-radius:2px}
-.booklogo:after{inset:2px 1px 1px 14px;transform:skewY(-16deg);opacity:.68}
 .replace-dialog{border-radius:19px;max-height:94dvh;overscroll-behavior:contain;box-shadow:0 20px 80px #0004}
 .replace-dialog>header:not(.library-head){gap:9px;margin-bottom:13px;justify-content:flex-start}
 .replace-dialog header h2{flex:1;letter-spacing:-.02em}
@@ -146,8 +131,36 @@ body[data-view=work].work-dual .pane-header span:first-child{min-width:0;white-s
  .top-bar .button-group{width:100%}
  .editor-container{padding:0}
  .bar-row{justify-content:flex-start}
- .side:is([data-view=split],.work-dual) .editor{padding-inline:8px}
+ .side[data-view=split] .editor{padding-inline:8px}
 }
 #hostedChoice{padding:10px 16px;color:var(--faint);font-size:.84rem;background:var(--tint)}
 #hostedChoice strong{display:block;color:var(--text-color);font-weight:550;margin-bottom:3px}
 #hostedChoice a{color:var(--ink);margin-right:.4em;text-underline-offset:2px}
+.booklogo{background:url(./icon-192.png) center/cover;border-radius:7px}
+#edgeTab{position:fixed;top:40%;z-index:22;touch-action:none;width:28px;height:70px;padding:0;display:grid;align-items:center;justify-content:end}
+#edgeTab[data-side=right]{right:max(2px,env(safe-area-inset-right))}
+#edgeTab[data-side=left]{left:max(2px,env(safe-area-inset-left));justify-content:start}
+#edgeTab span{width:14px;height:54px;background:var(--tint);border:1px solid var(--ink);border-radius:10px;display:grid;place-items:center}
+#edgeTab span:before{content:'';width:5px;height:5px;border:solid var(--ink);border-width:2px 2px 0 0;transform:rotate(45deg)}
+#edgeTab[data-side=right] span:before{transform:rotate(-135deg)}
+.quick{display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;margin-bottom:10px}
+.quick button,#markOptions button,#points button:not(.excerpt),#response button{font-size:.89rem;min-height:40px;color:var(--ink);padding:6px 10px;background:var(--tint);border-radius:12px;overflow-wrap:anywhere}
+#points section>button:not(.excerpt){padding:0 6px;background:transparent;min-height:34px}
+#markOptions button[aria-pressed=true],#markSelection{background:var(--ink);color:var(--bg-color)}
+#markSelection{position:fixed;z-index:23;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:11px 15px;border-radius:22px;font-weight:600;box-shadow:0 5px 20px #0004;white-space:nowrap}
+#relinkList{display:grid;gap:6px;margin-top:10px}
+#passage,#selectedText{max-height:20dvh;overflow:auto;overflow-wrap:anywhere}
+#responseTitle{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.editor-container{position:relative}
+.markLayer{box-sizing:border-box;position:absolute;inset:0;overflow:hidden;pointer-events:none;color:transparent;user-select:none}
+.markLayer span{background:color-mix(in srgb,var(--ink) 24%,transparent);border-radius:3px}
+.markLayer span[data-kind=Question]{background:#41caa347}
+.markLayer span[data-kind=Attention]{background:#f5a1524d}
+.markLayer .review{border-bottom:2px dotted var(--ink)}
+#points p{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
+#points textarea:focus{box-shadow:0 1px 0 var(--ink)}
+#hostedChoice a{font-weight:650;color:var(--ink)}
+.markLayer span.linkedAnswer{opacity:.55}
+#markOptions .menulist{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#markOptions .menulist button{text-align:center}
+#markOptions .menulist button[aria-pressed=true]{color:var(--bg-color)}

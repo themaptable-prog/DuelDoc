@@ -7,6 +7,7 @@ export function fixture() {
   sqlite.exec(readFileSync(new URL('../migrations/0001_notebooks.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('../migrations/0002_device_transfers.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('../migrations/0003_email_unlock.sql',import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('../migrations/0004_receipts_and_links.sql',import.meta.url),'utf8'));
   const db={
     prepare(sql) {
       return {bind(...args){

@@ -32,3 +32,12 @@ dialog::backdrop {background:#0009}
 :root[data-light=true][data-palette=ember]{--accent:#9d4927}
 :root[data-light=true][data-palette=slate]{--accent:#27589d}
 main{padding:16px;width:min(42rem,100%)}header{margin-bottom:12px}h1{font-size:1.25rem}h2{font-size:1.15rem}p,label{font-size:.94rem}button,a.button,input{border-radius:10px}dialog{border-radius:18px}summary{color:var(--accent);cursor:pointer}details{margin-top:1rem}button.primary{font-weight:630}
+h1{display:flex;align-items:center;gap:10px;letter-spacing:-.035em}
+h1:before{content:'';width:32px;height:32px;background:url(./icon-192.png) center/cover;border-radius:9px}
+body{background:var(--bg)}
+main{padding:clamp(14px,4vw,28px)}
+button,a.button,input:not([type=checkbox]){border-radius:12px;min-height:44px}
+input[type=checkbox]{accent-color:var(--accent)}
+p,#support{color:var(--muted);overflow-wrap:anywhere}
+#receipt,summary{color:var(--accent);font-weight:550}
+.code:not([hidden]):not(:empty){display:block;width:fit-content;padding:10px 18px;background:var(--panel);color:var(--accent);border-radius:14px;margin-block:14px}

@@ -5,7 +5,29 @@ import {sessionSignals} from './session.js';
 const signal=sessionSignals();
 const el=id=>document.getElementById(id);
 let token='', offer=null, sending=false, requester=false;
+let watchTimer, generation=0;
+async function watch(ticket,gen,until){
+  if(gen!==generation)return;
+  if(Date.now()>until){
+    el('receipt').textContent='Live status paused. Return to the requesting browser and choose Check approval if it is still waiting.';
+    return;
+  }
+  let stage;
+  try{({stage}=await api('progress','POST',{token:ticket}))}catch{}
+  if(gen!==generation)return;
+  const messages={
+    approved:'Email approved. Waiting for the requesting browser to open the notebook.',
+    legacy:'Email approved. This older notebook needs one-time setup on a browser with its original key.',
+    opening:'The requesting browser is opening the notebook…',
+    expired:'Status is no longer available. Check the requesting device.',
+    replaced:'A newer sign-in replaced this request. Check the latest matching email.',
+    ready:'Notebook ready on the requesting device.'
+  };
+  if(messages[stage])el('receipt').textContent=messages[stage];
+  if(!['ready','replaced','expired'].includes(stage))watchTimer=setTimeout(()=>watch(ticket,gen,until),document.hidden?12000:3000);
+}
 async function readLink(){
+  clearTimeout(watchTimer);generation++;el('receipt').textContent='';
   const current=location.hash.slice(1) || token;
   el('retry').hidden=true;
   if(!current){
@@ -53,11 +75,20 @@ async function approve(share){
     }
     if(current!==token) return;
     await api('approve','POST',{token:current});
-    signedIn=true;signal();
+    signedIn=true;signal();watch(current,generation,Date.now()+120000);
     if(share){await api('pair/deliver','POST',{...state.pair,box},state.account);signal();}
     if(current===token) el('status').textContent=requester?
-      'Sign-in approved. You can close this confirmation page and return to the original tab. If you closed the editor, reopen Dual Doc here.':share?'Approved. Close this confirmation page and return to the requesting device.':'Approved. You can close this confirmation page. Return to the browser that requested sign-in to open your notes.';
+      'Sign-in approved. You can close this confirmation page and return to the original tab. If you closed the editor, reopen Dual Doc here.':share?'Approved. Close this confirmation page and return to the requesting device.':'Approved. You can close this confirmation page. Return to the browser that requested sign-in.';
   } catch(e){
+    if(!signedIn&&current===token&&(!e.status||e.status===410)){
+      // Confirm a successful server-side approval if the first response was interrupted.
+      const state=await api('progress','POST',{token:current}).catch(()=>null);
+      if(current===token&&['approved','opening','legacy','ready'].includes(state?.stage)){
+        signedIn=true;signal();watch(current,generation,Date.now()+120000);
+        el('status').textContent='Approved. Return to the browser that requested sign-in.';
+        return;
+      }
+    }
     if(current===token) el('status').textContent=signedIn?'Signed in. Open your trusted notebook and choose Approve device to finish unlocking.':e.message;
   } finally {
     sending=false;el('approve').disabled=el('share').disabled=false;
