@@ -37,6 +37,7 @@ globalThis.noteIndex = (() => {
     pinned: entry => !!entry.local?.pinned,
     device: entry => !!entry.local,
     cloud: entry => !!entry.remote,
+    shared: entry => !!(entry.local?.shared || entry.remote?.shared || entry.local?.former),
     review: entry => entry.attention
   };
   function select(entries, filter, query, order) {
@@ -48,5 +49,24 @@ globalThis.noteIndex = (() => {
     }).sort((a,b) => Number(!!b.local?.pinned) - Number(!!a.local?.pinned) ||
       (order === 'recent' && b.time - a.time) || a.title.localeCompare(b.title, undefined, {numeric:true}));
   }
-  return {merge,select,removable};
+  // Merge two non-overlapping plain-text edits. Ambiguity, linked ranges
+  // or competing renames always go to manual review.
+  function reconcile(base,local,other){
+    if(!base||base.links||local.links||other.links)return null;
+    const title=local.title===base.title?other.title:local.title;
+    if(other.title!==base.title && title!==other.title)return null;
+    const old=base.body;
+    if(local.body===other.body || other.body===old)return {title,body:local.body};
+    if(local.body===old)return {title,body:other.body};
+    function edit(value){
+      let a=0,b=old.length,c=value.length;
+      while(a<b&&a<c&&old[a]===value[a])a++;
+      while(b>a&&c>a&&old[b-1]===value[c-1]){b--;c--}
+      return {a,b,text:value.slice(a,c)};
+    }
+    const [x,y]=[edit(local.body),edit(other.body)].sort((a,b)=>a.a-b.a);
+    if(x.b>=y.a)return null;
+    return {title,body:old.slice(0,x.a)+x.text+old.slice(x.b,y.a)+y.text+old.slice(y.b)};
+  }
+  return {merge,select,removable,reconcile};
 })();

@@ -13,6 +13,38 @@
   let url=hosted?new URL(location.origin):null, peer=null, nonce='', owner=null, remote=[], syncing=null;
   let greeting, timeout, retryTimer, expiry, loading=false, ready=false, notice='', reconnect=false;
   let lastAccount=null, session=0, deviceRows=[], configPromise;
+  let quick=false,target=null,accountWanted=false;
+  const accountSheet=el('accountSheet');
+  const shares=window.attachSharing?.({
+    call,editor,library,render,synchronize,tell:message=>tell(message),
+    owner:()=>owner,rows:()=>entries,
+    show,connect:()=>{accountWanted=true;return connect()}
+  });
+  function hideAccount(){
+    accountWanted=false;frame.hidden=true;concealBackup();connection();
+  }
+  el('backToList').onclick=hideAccount;
+  accountSheet.oncancel=hideAccount;
+  function pickPanes(){
+    const group=el('pickPanes');
+    group.hidden=!quick;
+    el('notebookTitle').textContent=quick?'Switch documents':'Notebook';
+    dialog.dataset.quick=quick?'yes':'no';
+    if(!quick)return;
+    const slots=editor.panes();
+    if(!target)target=slots.find(x=>x.active).id;
+    group.replaceChildren();
+    for(const slot of slots.filter(x=>x.split||x.active)){
+      const tab=button('',()=>{target=slot.id;draw()});
+      tab.setAttribute('aria-pressed',String(slot.id===target));
+      const label=document.createElement('small');
+      label.textContent=slot.split?slot.label+(slot.active?' · Active':''):'Current document';
+      const title=document.createElement('strong');title.textContent=slot.name;
+      tab.append(label,title);group.append(tab);
+    }
+    const more=button('Manage',()=>{quick=false;target=null;draw()});group.append(more);
+  }
+  window.openDocumentPicker=()=>show(true,true).catch(report);
   const requests=new Map();
   const tell=text=>{el('notebookMessage').textContent=text;};
   // This marker only remembers a preference. It never authorises a request.
@@ -46,13 +78,13 @@
     cancelRestore();
     endSession();owner=account;lastAccount=account;direct=client;
     rememberConnection(true);
-    frame.hidden=true;unlockNeeded=false;notice='';reconnect=false;tell('');refreshIndex();
+    frame.hidden=true;accountWanted=false;unlockNeeded=false;notice='';reconnect=false;tell('');refreshIndex();
     // Opening the selected note should not wait for a full sync of unrelated notes.
     const intended=pendingOpen;
     pendingOpen=null;
     if(intended && dialog.open && intended.account===owner &&
        intended.document===editor.snapshot().doc){
-      openNote(null,intended.cloud,intended.beside).catch(report);
+      openNote(null,intended.cloud,intended.beside,intended.chosen).catch(report);
     }
     synchronize().catch(report);
   }
@@ -72,8 +104,7 @@
       }
       if(restored.state==='pending' || restored.state==='email' || restored.state==='pairing'){
         // Reattach the account client while a short-lived request is live.
-        if(!dialog.open)dialog.showModal();
-        await connect();
+        await connect(true);
         return;
       }
       const previouslyConnected=remembered();
@@ -95,11 +126,15 @@
     }
   }
   function connection(){
+    if(hosted){
+      if(!frame.hidden && dialog.open && !accountSheet.open)accountSheet.showModal();
+      if(frame.hidden && accountSheet.open)accountSheet.close();
+    }
     const state=el('connectionState'), online=navigator.onLine;
     state.dataset.state=!online || syncError?'error':loading || restoring || syncing?'busy':owner?'ready':reconnect?'error':'';
     state.textContent=!online?'Offline · device copies available':loading?'Connecting…':restoring?'Restoring notebook…':syncError?'Sync interrupted':
       owner?(syncing?'Syncing…':lastSync?'Last sync '+clock.format(lastSync):'Connected'):
-      peer?'Account open':unlockNeeded?'Notebook locked':reconnect?'Sync paused':'On this device';
+      peer?(hosted?'Not connected':'Account open'):unlockNeeded?'Notebook locked':reconnect?'Sync paused':'On this device';
     if(hosted && online && owner && !syncError && !syncing)state.textContent+=' · In this tab';
     el('hostedChoice').hidden=hosted;
     if(!hosted)el('windowGuide').textContent=owner?
@@ -136,6 +171,7 @@
     lastAccount=null;remote=[];lastSync=null;
   }
   function endSession(temporary=false){
+    shares?.reset();
     session++;owner=null;direct=null;syncError='';syncing=null;
     clearTimeout(editTimer);
     for(const pending of requests.values())pending.reject(Error('Sync paused. Device copies remain available.'));
@@ -265,7 +301,7 @@
     // A new login may be for a different account. Drop the old preview first.
     if(lastAccount && !owner)forgetList();
     notice=hosted?'':'Finish connecting in the account window. Keep it open while syncing.';
-    if(hosted){frame.hidden=false;el('indexBody').scrollTop=0;}
+    if(hosted){frame.hidden=!accountWanted;el('indexBody').scrollTop=0;}
     tell(notice);refreshIndex();
   }
   window.addEventListener('message',event=>{
@@ -352,39 +388,55 @@
     tell('Signed out. Removed '+removed+' synced device copies. '+(kept?kept+' copies kept for review. ':'')+'Device-only notes and cloud notes are unchanged.');
   }
   async function keepRemote(entry) {
-    const ticket=session, account=owner, full=await call('get',{id:entry.id});
+    const ticket=session, account=owner, full=await call('get',{id:entry.id,shared:!!entry.shared});
     return navigator.locks.request('dueldoc-select-'+account+'-'+entry.id,async()=>{
       if(ticket!==session || !account || owner!==account) throw Error('Reconnect before downloading this note.');
       const existing=(await library.list()).find(n=>n.account===account && n.remoteId===entry.id);
       if(ticket!==session)throw Error('Reconnect before downloading this note.');
       if(existing) return existing;
       const id=crypto.randomUUID();
-      return library.change(id,()=>({id,account,remoteId:entry.id,title:full.title,body:full.body,links:full.links??null,rev:full.rev,dirty:false,updated:entry.updated*1000 || Date.now()}));
+      return library.change(id,()=>({id,account,remoteId:entry.id,...metadata(full),title:full.title,body:full.body,links:full.links??null,rev:full.rev,dirty:false,updated:entry.updated*1000 || Date.now()}));
     });
+  }
+  function metadata(row){
+    return {shared:!!row.shared,role:row.role||null,baseCopy:row.shared?{title:row.title,body:row.body,links:row.links??null}:null};
+  }
+  function detached(local,ended=false){
+    return {...local,former:ended?{account:local.account,id:local.remoteId}:null,
+      account:null,remoteId:null,shared:false,role:null,rev:0,dirty:false,issue:null,baseCopy:null};
   }
   async function syncOne(note,account,ticket) {
     // Never hold a device note's write lock while waiting for a network request.
     const current=remote.find(x=>x.id===note.remoteId);
     let latest, saved;
-    if(current && current.rev!==note.rev){
-      latest=await call('get',{id:note.remoteId});
+    if(current && (current.rev!==note.rev||current.role!==note.role && (current.shared||note.shared))){
+      latest=await call('get',{id:note.remoteId,shared:!!current.shared});
     }else if(note.dirty && (current || !note.rev)){
       if(!note.title.trim() || note.title.length>150 || new TextEncoder().encode(note.body).length>256*1024)
         throw Error('Cloud notes need a title of 1–150 characters and at most 256 KiB of text.');
-      saved=await call('put',{id:note.remoteId,title:note.title,body:note.body,links:note.links??null,base:note.rev});
+      if(current?.role==='view')throw Error('View only. Keep your work as a private note.');
+      saved=await call('put',{id:note.remoteId,shared:!!current?.shared,title:note.title,body:note.body,links:note.links??null,base:note.rev});
     }
     if(ticket!==session)return;
     return library.change(note.id,local=>{
       if(ticket!==session || !local || local.account!==account || local.remoteId!==note.remoteId || local.rev!==note.rev)return;
+      if(!current && local.rev && local.shared)return detached(local,true);
       if(!current && local.rev)return {...local,issue:'Deleted in cloud. Your device copy is retained.'};
       if(latest){
-        if(local.dirty && (latest.title!==local.title || latest.body!==local.body || JSON.stringify(latest.links??null)!==JSON.stringify(local.links??null)))
-          return {...local,issue:'Edited on both devices'};
-        return {...local,title:latest.title,body:latest.body,links:latest.links??null,rev:latest.rev,updated:current.updated*1000 || Date.now(),dirty:false,issue:null};
+        if(local.dirty && (latest.title!==local.title || latest.body!==local.body || JSON.stringify(latest.links??null)!==JSON.stringify(local.links??null))){
+          if(latest.shared && latest.role==='view')return detached(local);
+          const merged=index.reconcile(local.baseCopy,local,latest);
+          if(merged && new TextEncoder().encode(merged.body).length<=256*1024){
+            clearTimeout(editTimer);editTimer=setTimeout(()=>synchronize().catch(report),1900);
+            return {...local,...merged,...metadata(latest),rev:latest.rev,dirty:true,issue:null};
+          }
+          return {...local,shared:!!latest.shared,role:latest.role||null,issue:'Conflicting edits · Review both copies'};
+        }
+        return {...local,...metadata(latest),title:latest.title,body:latest.body,links:latest.links??null,rev:latest.rev,updated:current.updated*1000 || Date.now(),dirty:false,issue:null};
       }
       if(saved){
         const edited=local.title!==note.title || local.body!==note.body || JSON.stringify(local.links??null)!==JSON.stringify(note.links??null);
-        return {...local,rev:saved.rev,dirty:edited,issue:null};
+        return {...local,...metadata({...note,shared:!!current?.shared,role:current?.role}),rev:saved.rev,dirty:edited,issue:null};
       }
       if(local.issue)return {...local,issue:null};
     });
@@ -420,6 +472,7 @@
         remote=fresh;
       }
       if(!failures.length) lastSync=Date.now();
+      if(shares && dialog.open && !quick)shares.count().catch(()=>{});
       if(failures.length || syncError) tell(failures.join(' · '));
       syncError=failures.join(' · ');
       await render();
@@ -436,7 +489,7 @@
   function resetFilters(){
     filter='all';el('findNote').value='';expanded='';el('indexBody').scrollTop=0;
   }
-  async function openNote(local,cloud,beside=false){
+  async function openNote(local,cloud,beside=false,chosen=target){
     pendingOpen=null;
     if(!local && !navigator.onLine){
       tell('This note is only in the cloud. Go online to open it.');
@@ -445,19 +498,19 @@
     if(!local && (!owner || (!direct && (!peer || peer.closed)))){
       const account=owner || lastAccount;
       if(!account || !cloud)return;
-      pendingOpen={account,cloud,beside,document:editor.snapshot().doc};
+      pendingOpen={account,cloud,beside,chosen,document:editor.snapshot().doc};
       // Enter the connection flow in the click handler, while Chrome allows a popup.
       if(hosted && !peer && !unlockNeeded){
         await restoreHosted(false);
         if(!pendingOpen || owner || !dialog.open)return;
       }
-      await connect();
+      accountWanted=true;await connect();
       return;
     }
     const ticket=session, snapshot=editor.snapshot().doc;
     const note=local || await keepRemote(cloud);
     if(!dialog.open || editor.snapshot().doc!==snapshot || (!local && ticket!==session))return;
-    if(await editor.open(note,beside)){
+    if(await editor.open(note,beside,chosen)){
       dialog.close();editor.focus();
     }
     if(!local)await render();
@@ -466,7 +519,7 @@
     const list=el('noteList'), query=el('findNote').value, order=el('orderNotes').value;
     const active=list.contains(document.activeElement)?document.activeElement:null;
     const focusKey=active?.closest('.library-row')?.dataset.key;
-    list.replaceChildren();
+    list.replaceChildren();pickPanes();
     for(const tab of tabs){
       const name=tab.dataset.filter;
       tab.setAttribute('aria-pressed',String(name===filter));
@@ -490,10 +543,22 @@
       status.textContent=!local && paused?'Cloud only · last seen':state==='Synced' && paused?'Offline copy':state;
       if(paused)status.classList.remove('synced');
       if(local?.collection)detail.append(local.collection+' · ');
+      if(local?.former)status.textContent='Access ended · Private copy';
       detail.append(status);
+      const role=cloud?.role||local?.role;
+      if(role)detail.append(' · Shared · '+({view:'Viewer',edit:'Editor',owner:'Owner'}[role]));
+      if(quick){
+        const match=editor.panes().find(x=>local&&x.library===local.id);
+        if(match){line.dataset.current=match.id===target?'yes':'other';detail.append(match.id===target?' · Selected':' · Open '+match.label.toLowerCase())}
+        if(!local&&!navigator.onLine)primary.disabled=true;
+      }
       if(time)detail.append(' · '+(new Date(time).toDateString()===new Date().toDateString()?clock.format(time):dateFormat.format(time)));
       if(local && editor.snapshot().doc.library===local.id)detail.append(' · Active pane');
       info.append(name,detail);primary.append(info);line.append(primary);
+      if(quick){
+        if(line.dataset.current==='yes'){const mark=document.createElement('span');mark.textContent='✓';line.append(mark)}
+        list.append(line);continue;
+      }
       if(local?.trashed){
         line.append(button('Restore',async()=>{
           await library.change(local.id,n=>n?{...n,trashed:false}:undefined);await render();
@@ -503,7 +568,7 @@
           const account=owner;
           await library.change(local.id,n=>{
             if(!n || n.account || !account || account!==owner) throw Error('Reopen your notebook to refresh this note.');
-            return {...n,account,remoteId:crypto.randomUUID(),rev:0,dirty:true};
+            return {...n,account,remoteId:crypto.randomUUID(),rev:0,dirty:true,former:null};
           });
           await render();await synchronize();
         }));
@@ -539,15 +604,16 @@
             await library.change(local.id,n=>n?{...n,pinned:!n.pinned}:undefined);
             expanded='';await render();
           }));
+          if(local.former?.account===owner&&owner&&shares)actions.append(button('Request access again',()=>shares.request(local.former.id)));
           if(local.account)actions.append(button('Stop syncing',async()=>{
             if(!confirm('Keep this device copy separately? Future edits will stay on this device.'))return;
-            await library.change(local.id,n=>n?{...n,account:null,remoteId:null,rev:0,dirty:false,issue:null}:undefined);
+            const saved=await library.change(local.id,n=>n?detached(n):undefined);if(saved)editor.refresh(saved);
             await render();
           }));
           if(local.issue && local.account===owner)actions.append(button('Keep edits as new cloud note',async()=>{
             await library.change(local.id,n=>{
               if(!n || !n.issue || n.account!==owner) throw Error('Refresh the notebook and review the latest copy.');
-              return {...n,remoteId:crypto.randomUUID(),rev:0,dirty:true,issue:null};
+              return {...n,remoteId:crypto.randomUUID(),rev:0,dirty:true,issue:null,shared:false,role:null,baseCopy:null,former:null};
             });
             await render();await synchronize();
           }));
@@ -576,10 +642,16 @@
           });
           remove.classList.add('danger');if(local.trashed)actions.append(remove);
         }
-        if(cloud && owner){
+        if(shares&&owner&&cloud){
+          actions.append(button(cloud.shared?'Manage sharing':'Share note',()=>shares.manage(entry)));
+          if(cloud.shared)actions.append(button('History',()=>shares.history(cloud)));
+          if(local?.issue)actions.append(button('Compare copies',()=>shares.compare(entry)));
+        }
+        if(shares&&local)actions.append(button('Private copy',()=>shares.copy(local)));
+        if(cloud && owner && (!cloud.shared||cloud.role==='owner')){
           const del=button('Delete from cloud',async()=>{
-            if(!confirm('Delete “'+cloud.title+'” from your cloud notebook? Downloaded device copies will be retained.'))return;
-            await call('delete',{id:cloud.id,base:cloud.rev});await synchronize();
+            if(!confirm('Delete “'+cloud.title+'” from your cloud notebook? '+(cloud.shared?'All shared access, invitations and history will end. ':'')+'Downloaded device copies will be retained.'))return;
+            await call('delete',{id:cloud.id,base:cloud.rev,shared:!!cloud.shared});await synchronize();
           });
           del.disabled=!navigator.onLine;del.classList.add('danger');actions.append(del);
         }
@@ -592,7 +664,7 @@
       const empty=document.createElement('p');empty.className='empty';
       empty.textContent=query.trim()?'No matching notes. Try another word or filter.':
         filter==='review'?'No pending edits or conflicts.':filter==='trash'?'Trash is empty.':filter==='pinned'?'No pinned notes yet.':
-        filter==='cloud'?(owner?'No cloud notes yet. Choose Sync this note beside a device note.':'Connect your notebook to see cloud notes.'):
+        filter==='shared'?'No shared notes yet. Choose Share note from a synced note’s menu.':filter==='cloud'?(owner?'No cloud notes yet. Choose Sync this note beside a device note.':'Connect your notebook to see cloud notes.'):
         'Keep an active document here to open it offline, or connect your cloud notebook.';
       list.append(empty);
     }
@@ -614,10 +686,14 @@
   el('orderNotes').onchange=draw;
   dialog.addEventListener('close',()=>{
     concealBackup();
-    if(hosted && owner){frame.hidden=true;connection();}
+    if(hosted)hideAccount();
     pendingOpen=null;resetFilters();el('noteList').replaceChildren();tell('');});
-  async function show(notebook=false){
+  async function show(notebook=false,picker=false){
+    quick=picker;target=null;
+    if(hosted)hideAccount();
+    resetFilters();pickPanes();
     if(!dialog.open) dialog.showModal();
+    if(quick)draw();
     if(peer?.closed)pause(closedMessage);
     if(notice || syncError)tell(notice || syncError);
     // The notebook list must never launch a second window on its own.
@@ -644,7 +720,7 @@
   }));
   el('exportFile').onclick=()=>editor.exportFile();
   el('accountConnect').onclick=()=>{
-    if(!hosted)pagesPrompted=true;
+    accountWanted=true;if(!hosted)pagesPrompted=true;
     return connect();
   };
   el('syncNow').onclick=run(synchronize);
@@ -693,5 +769,6 @@
     if(owner)synchronize().catch(report);
     else restoreHosted();
   });
-  setInterval(()=>{if(owner && !document.hidden)synchronize().catch(report);},45000);
+  setInterval(()=>{if(owner && !document.hidden&&!syncing&&navigator.onLine&&
+    (remote.some(n=>n.shared)||!lastSync||Date.now()-lastSync>=44000))synchronize().catch(report);},15000);
 })();

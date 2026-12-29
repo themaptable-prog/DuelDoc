@@ -42,3 +42,12 @@ test('sign-out removal requires the same account, note and confirmed clean cloud
   assert.equal(removable(null,cloud,owner),false);
   assert.equal(removable({...local,rev:0},{...cloud,rev:0},owner),false);
 });
+test('merge separated edits and flag competing edits or reply changes for review',()=>{
+ const {reconcile}=globalThis.noteIndex;
+ const base={body:'Alpha, Beta, Gamma',title:'Plan'};
+ const left={...base,body:'1, Beta, Gamma'},right={...base,body:'Alpha, Beta, 3'};
+ assert.deepEqual(reconcile(base,right,left),{title:'Plan',body:'1, Beta, 3'});
+ assert.equal(reconcile(base,left,{...base,body:'2, Beta, Gamma'}),null);
+ assert.equal(reconcile(base,{...left,links:{marks:[],replies:[]}},right),null);
+ assert.equal(reconcile(base,{...left,title:'New'},{...right,title:'Other'}),null);
+});

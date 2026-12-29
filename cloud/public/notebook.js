@@ -54,7 +54,7 @@ window.addEventListener('message',async event=>{
   if(!editor || event.source!==editor || !channelId || msg?.channelId!==channelId) return;
   // Acknowledge loading even before sign-in. No identity or note data in this reply.
   if(msg.type==='hello')editor.postMessage({channelId,type:'ready'},event.origin);
-  if(event.origin!==location.origin && event.origin!==editorOrigin) return;
+  if(event.origin!==location.origin) return;
   if(msg.type==='hello') {
     peerOrigin=event.origin;
     if(view==='workspace') prepareConnection();
@@ -493,7 +493,7 @@ el('backup').onclick=()=>{
 el('backupDialog').addEventListener('close',hideBackup);
 el('retry').onclick=checkSession;
 el('support').onclick=()=>{
-  const text=['Dual Doc 2026.12.29.3',window.parent!==window?'Editor panel':'Account window',navigator.onLine?'Online':'Offline',
+  const text=['Dual Doc 2026.12.29.5',window.parent!==window?'Editor panel':'Account window',navigator.onLine?'Online':'Offline',
     location.origin,'Screen '+(view==='workspace'?'account':view),'Last issue '+errorCategory,'Email unlock '+(account?(emailEnabled?'on':'off'):'unknown'),
     'Approval '+(freshEmail?'received':view==='pending'?'pending':incoming?'backup pairing':'idle'),
     'Key '+(key?'unlocked':'locked')].join(' · ');

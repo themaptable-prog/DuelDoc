@@ -30,14 +30,14 @@ test('editing before a passage shifts it, interior changes are flagged and delet
 });
 test('cover, favicons, install icons and maskable icons have correct sizes and offline paths',async()=>{
   const load=name=>readFile(new URL('../../'+name,import.meta.url));
-  const shell=String(await load('sw.js'));
+  const shell=String(await load('cloud/editor/sw.js.in'));
   for(const [name,width] of [['DualDoc',400],['apple-touch-icon',180],...[16,32,48,192,512].map(n=>['icon-'+n,n]),['maskable-192',192],['maskable-512',512]]){
     const data=await load(name+'.png');
     assert.equal(data.readUInt32BE(16),width);
     assert.equal(data.readUInt32BE(20),name==='DualDoc'?200:width);
     assert.ok(shell.includes("'"+name+".png'"));
   }
-  for(const page of ['index.html','cloud/public/index.html','cloud/public/approve.html','cloud/public/repair.html'])
+  for(const page of ['index.html','cloud/editor/index.html.in','cloud/public/index.html','cloud/public/approve.html','cloud/public/repair.html'])
     assert.match(String(await load(page)),/href=".\/favicon.ico"/);
   assert.equal((await load('favicon.ico')).readUInt16LE(2),1);
 });
@@ -87,7 +87,7 @@ test('uneven passages move without disturbing the text between them',()=>{
 });
 test('inline linking uses the menu and divider with no reply dialogs or colour categories',async()=>{
   const load=name=>readFile(new URL('../../'+name,import.meta.url),'utf8');
-  const html=await load('index.html');
+  const html=await load('cloud/editor/index.html.in');
   assert.doesNotMatch(html,/id="(markSelection|markOptions|response|answerText)"/);
   assert.match(html,/data-do="mark" id="linkPassage"/);
   assert.match(html,/data-do="mark".*Link reply<\/span><\/button>/);

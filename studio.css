@@ -99,8 +99,6 @@ body:not(.side) [data-do=flip] svg{transform:rotate(90deg)}
 #toast{position:absolute;left:50%;transform:translateX(-50%);bottom:48px;max-width:92%;width:max-content;padding:9px 16px;background:var(--text-color);color:var(--bg-color);border-radius:12px;z-index:48;pointer-events:none;font-size:.9rem}
 #notebookDialog .library-tabs{justify-content:flex-start;overflow-x:auto}
 #notebookDialog .library-tabs .btn{flex:none}
-#notebookDialog:has(#accountFrame:not([hidden])) #accountFrame{height:99%}
-#notebookDialog:has(#accountFrame:not([hidden])) :is(.library-tools,.library-tabs,#noteList,.library-actions){display:none}
 @media(max-width:600px){
  #actions,.replace-dialog:not(#notebookDialog){inset:auto 0 0;margin:0 auto;width:100%;max-width:100vw;border-radius:20px 20px 0 0;padding-bottom:max(14px,env(safe-area-inset-bottom))}
  #actions .menucontent{padding:12px}
@@ -211,3 +209,65 @@ body:not(.side) .resizing .editor-container{min-height:var(--floor)}
 #actions.compact header h2{font-size:15px}
 #actions.compact .menucontent{padding:4px 7px}
 #actions.compact #layoutTools button{padding-block:4px;gap:3px}
+/* Notebook and account are independent surfaces. Closing either leaves sync running. */
+#notebookDialog,.ddSheet{background:var(--surface-color);color:var(--text-color);border:1px solid var(--border-color);border-radius:19px;box-shadow:0 20px 65px #0005;overflow:hidden}
+#notebookDialog{--blue:var(--ink);--faint:var(--muted)}
+#notebookDialog .library-head{padding:14px 18px;gap:8px}
+#notebookDialog .library-head h2{letter-spacing:-.035em;margin:0}
+#notebookDialog #accountConnect{background:var(--tint);color:var(--ink);max-width:180px;font-size:0;min-width:40px;min-height:40px}
+#notebookDialog #accountConnect::before{content:'';width:22px;height:22px;background:currentColor;display:block;margin:auto;mask:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2'/%3E%3C/svg%3E")}
+#notebookDialog .btn.active,.ddSheet .primary{background:var(--ink);color:var(--bg-color)}
+#notebookDialog .library-tabs{gap:3px;padding-block:9px}
+#notebookDialog .library-tabs button{color:var(--muted);font-size:13px}
+#notebookDialog .library-tabs button[aria-pressed=true]{background:var(--tint);color:var(--ink)}
+#notebookDialog .library-tools input,#notebookDialog .library-tools select{border-radius:10px;padding:10px 12px}
+#notebookDialog .note-main strong{font-weight:560}
+#notebookDialog .note-main small{font-size:12px}
+#notebookDialog .library-row{min-height:65px}
+.library-row[data-current=yes]{background:var(--tint);border-radius:12px;color:var(--ink);padding-inline:10px}
+.library-row[data-current=yes]>span{font-size:20px}
+#notebookDialog .shareShortcuts{display:flex;justify-content:space-between;gap:6px;padding:6px 12px;border-bottom:1px solid var(--border-color)}
+.shareShortcuts button{font-size:13px;min-height:36px;color:var(--ink);padding:0 6px}
+.shareShortcuts .hasRequests{font-weight:650;background:var(--tint)}
+#pickPanes{display:flex;gap:7px;padding:10px 12px 0;align-items:center}
+#pickPanes .btn[aria-pressed]{flex:1;text-align:left;min-width:0;padding:8px 10px;border:1px solid var(--border-color);display:block}
+#pickPanes strong,#pickPanes small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#pickPanes strong{font-weight:550;margin-top:3px}
+#pickPanes .btn{color:var(--ink)}
+#pickPanes .btn[aria-pressed=true]{color:var(--text-color);background:var(--tint);border-color:var(--ink)}
+#notebookDialog[data-quick=yes] :is(.library-tabs,.shareShortcuts,.library-actions,#accountConnect,#orderNotes,#syncNow){display:none}
+#notebookDialog[data-quick=yes] .library-tools{padding-block:10px;border-bottom:1px solid var(--border-color)}
+#notebookDialog[data-quick=yes] .library-head>div:first-child{display:block;min-width:0}
+#notebookDialog[data-quick=yes]{width:min(460px,100%);height:min(720px,92dvh)}
+.ddSheet{width:min(500px,100vw);max-width:100vw;max-height:96dvh;margin:auto;padding:0;overscroll-behavior:contain}
+.ddSheet[open]{display:flex;flex-direction:column}
+.ddSheet::backdrop{background:#070715a3}
+.ddSheet header{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--border-color);padding:10px 16px}
+.ddSheet h2{font-size:19px;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
+.ddSheet header button{flex:none}
+#accountSheet{height:min(730px,96dvh)}
+#accountSheet #accountFrame{flex:1;min-height:0;border:none}
+#shareBody{min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px 18px 22px;overflow-wrap:anywhere}
+#shareBody h3{font-size:16px;font-weight:620;margin:16px 0 4px}
+#shareBody :first-child{margin-top:0}
+#shareBody p,#shareStatus{font-size:14px;line-height:1.5;color:var(--muted);margin:8px 0 12px}
+#shareStatus{padding:12px 18px;margin:0;background:var(--tint);color:var(--ink)}
+.shareGroup{padding:14px;border-radius:14px;border:1px solid var(--border-color);margin:12px 0;background:var(--bg-color)}
+.shareRow{display:flex;flex-wrap:wrap;gap:6px}
+.ddSheet button{font-size:14px;font-weight:520;min-height:42px;padding:8px 12px;color:var(--ink);background:var(--tint);border-radius:11px;white-space:normal;margin:2px}
+.ddSheet button.danger{color:#fe969a}
+.light-theme .ddSheet button.danger{color:#9e2832}
+.ddSheet label{display:block;font-size:14px;color:var(--muted);margin:12px 0}
+.ddSheet input:not([type=checkbox]),.ddSheet select{display:block;width:100%;background:var(--bg-color);border:1px solid var(--border-color);border-radius:10px;color:var(--text-color);font:inherit;font-size:16px;padding:10px;margin:5px 0 9px}
+.ddSheet input[type=checkbox]{float:left;width:18px;height:18px;margin-right:8px;accent-color:var(--ink)}
+.ddSheet canvas{display:block;width:min(100%,240px);margin:12px auto 2px;image-rendering:pixelated}
+@media(max-width:540px){
+ #notebookDialog{border:none;border-radius:0}
+ #notebookDialog .library-head{padding:9px 12px;gap:6px}
+ #notebookDialog .library-head>div:first-child{min-width:94px;display:block}
+ #notebookDialog .library-head h2{font-size:19px}
+ #notebookDialog #connectionState{font-size:11px}
+ #notebookDialog .library-head form{margin-left:0}
+ #notebookDialog[data-quick=yes]{height:100dvh}
+ .ddSheet{margin:auto auto 0;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+}

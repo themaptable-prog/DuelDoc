@@ -4,7 +4,6 @@ import {test} from 'node:test';
 import '../prepare-editor.mjs';
 
 const deployments = [
-  {file:'../../manifest.webmanifest',page:'https://themaptable-prog.github.io/DuelDoc/'},
   {file:'../.site/manifest.webmanifest',page:'https://notebook.themaptable.com/'}
 ];
 
@@ -26,7 +25,7 @@ for (const {file,page} of deployments) {
 }
 
 import {Script} from 'node:vm';
-for(const dir of ['../../','../.site/']) {
+for(const dir of ['../.site/']) {
   test('all editor scripts parse and are available offline in '+dir,async()=>{
     const base=new URL(dir,import.meta.url);
     const source=path=>readFile(new URL(path,base),'utf8');
@@ -49,7 +48,7 @@ for(const dir of ['../../','../.site/']) {
 
 test('offline sign-in uses canonical static pages and never intercepts API or repair requests',async()=>{
   const source=await readFile(new URL('../.site/sw.js',import.meta.url),'utf8');
-  const events={},scope=deployments[1].page;
+  const events={},scope=deployments[0].page;
   let requests;
   const cache={addAll:async list=>{requests=list;},match:async key=>key};
   new Script(source).runInNewContext({URL,Request,self:{
@@ -76,40 +75,49 @@ test('offline sign-in uses canonical static pages and never intercepts API or re
   }
 });
 
-test('the Pages worker isolates messages, navigation and caches from sibling apps',async()=>{
-  const scope=deployments[0].page;
-  const other=new URL('/Queuevid/',scope).href;
+test('RepoDeck destination redirects in place, with no install entry or user data in the URL',async()=>{
+  const load=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
+  const html=await load('index.html');
+  assert.doesNotMatch(html,/rel=["']manifest|serviceWorker|offline\.js|window\.open|localStorage|indexedDB|<iframe|<textarea/i);
+  assert.match(html,/http-equiv="refresh" content="0; url=https:\/\/notebook\.themaptable\.com\/"/);
+  assert.match(html,/<a href="https:\/\/notebook\.themaptable\.com\/"/);
+  assert.deepEqual(JSON.parse(await load('manifest.webmanifest')),{});
+  let destination,prevented=false;
+  const events={};
+  new Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]).runInNewContext({
+    window:{addEventListener:(k,v)=>events[k]=v},
+    location:{search:'?next=other',hash:'#private',replace:v=>destination=v}
+  });
+  assert.equal(destination,deployments[0].page);
+  events.beforeinstallprompt({preventDefault(){prevented=true}});
+  assert.equal(prevented,true);
+  const hosted=await load('cloud/.site/index.html');
+  assert.match(hosted,/name="dueldoc-worker"/);
+  assert.match(hosted,/rel="manifest"/);
+  assert.match(hosted,/id="editor1"/);
+  assert.doesNotMatch(hosted,/location\.replace/);
+});
+
+test('retirement releases the old Pages worker and cleans only Dual Doc’s own shell',async()=>{
   const source=await readFile(new URL('../../sw.js',import.meta.url),'utf8');
-  const events={},removed=[];
-  let skipped=0,reply,task;
-  new Script(source).runInNewContext({URL,Request,self:{
-    registration:{scope},addEventListener:(type,fn)=>events[type]=fn,
-    skipWaiting:()=>{skipped++;},clients:{claim(){}}
-  },caches:{
-    keys:async()=>['dual-doc:/DuelDoc/:old','dual-doc:/:legacy','queuevid:'+other+':old'],
-    delete:async name=>removed.push(name)
-  }});
-  const send=(url,data)=>events.message({source:{url},data,ports:[{postMessage:v=>reply=v}],waitUntil(){}});
-  send(other,'DUELDOC_IDENTITY');
-  assert.equal(reply,undefined);
-  send(scope,'DUELDOC_IDENTITY');
-  assert.equal(reply.appId,scope);
-  assert.equal(reply.scope,scope);
-  const update={type:'DUELDOC_APPLY',appId:scope,release:reply.release};
-  send(other,'APPLY_UPDATE');
-  send(other,update);
-  send(scope,{...update,appId:other});
-  send(scope,{...update,release:'stale'});
-  assert.equal(skipped,0);
-  send(scope+'index.html',update);
-  assert.equal(skipped,1);
-  send(scope,'APPLY_UPDATE'); // upgrade from the previous Dual Doc release
-  assert.equal(skipped,2);
-  events.activate({waitUntil:value=>task=value});
-  await task;
-  assert.deepEqual(removed,['dual-doc:/DuelDoc/:old']);
-  for(const path of ['','index.html','app.webmanifest','sw.js']){
-    events.fetch({request:{url:other+path,method:'GET',mode:'navigate'},respondWith:()=>assert.fail('Queuevid intercepted')});
+  const root='https://themaptable-prog.github.io/';
+  for(const path of ['Queuevid/','','RepoDeck/','DuelDoc/']){
+    const events={},removed=[];
+    let task,retired=false,skipped=false;
+    new Script(source).runInNewContext({URL,self:{
+      location:new URL(root+'DuelDoc/sw.js'),
+      registration:{scope:root+path,unregister:async()=>{retired=true}},
+      addEventListener:(type,fn)=>events[type]=fn,skipWaiting:async()=>{skipped=true}
+    },caches:{
+      keys:async()=>['dual-doc:/DuelDoc/:old','dual-doc:/DuelDoc2/:x','dual-doc:/:legacy','queuevid:/Queuevid/:old'],
+      delete:async name=>removed.push(name)
+    }});
+    if(path!=='DuelDoc/'){assert.deepEqual(events,{});continue}
+    assert.equal(events.fetch,undefined);
+    events.install({waitUntil:value=>task=value});await task;
+    events.activate({waitUntil:value=>task=value});await task;
+    assert.ok(skipped&&retired);
+    assert.deepEqual(removed,['dual-doc:/DuelDoc/:old']);
   }
 });
 
@@ -138,7 +146,7 @@ test('Dual Doc verifies both the installed app and the waiting worker before off
     new Script(source).runInNewContext({URL,MessageChannel:Channel,setTimeout,clearTimeout,setInterval(){},Event,
       window:{isSecureContext:true,addEventListener(){},dispatchEvent:()=>true},
       location:new URL(scope),document:{baseURI:scope,getElementById:el,addEventListener(){},
-        querySelector:q=>q.startsWith('link')?{href:manifestURL}:null},
+        querySelector:q=>q.startsWith('link')?{href:manifestURL}:{content:"1"}},
       fetch:async()=>({ok:true,json:async()=>actual}),
       navigator:{onLine:true,getInstalledRelatedApps:async()=>[{platform:'webapp',url,id}],
         serviceWorker:{getRegistration:async()=>reg,register:async()=>{registered++;return reg;},addEventListener(){}}}
@@ -146,11 +154,11 @@ test('Dual Doc verifies both the installed app and the waiting worker before off
     await wait();
     return {el,reg,sent,registered};
   }
-  for(const config of [{id:null},{id:'./'},{id:origin+'/'},{id:sibling},{url:sibling+'app.webmanifest'}]){
+  for(const config of [{id:null},{id:'https://themaptable-prog.github.io/DuelDoc/'},{id:origin+'/DuelDoc/'},{id:sibling},{url:sibling+'app.webmanifest'}]){
     const h=await harness(config);
     assert.equal(h.el('installApp').disabled,false);
   }
-  for(const config of [{worker:sibling},{actual:{...manifest,id:'./'}}]){
+  for(const config of [{worker:sibling},{actual:{...manifest,id:'/DuelDoc/'}}]){
     const h=await harness(config);
     assert.equal(h.registered,0);
     assert.deepEqual(h.sent,[]);
@@ -168,4 +176,23 @@ test('Dual Doc verifies both the installed app and the waiting worker before off
   verified.el('applyUpdate').onclick();
   assert.equal(verified.sent.at(-1).type,'DUELDOC_APPLY');
   assert.equal(verified.sent.at(-1).appId,scope);
+});
+
+test('optional Pages recovery is separate, local and read-only',async()=>{
+  const load=path=>readFile(new URL('../../'+path,import.meta.url),'utf8');
+  const html=await load('recover.html'),js=await load('recover.js');
+  assert.doesNotMatch(html,/rel="manifest"|offline\.js/);
+  assert.match(html,/default-src 'none'/);
+  assert.doesNotMatch(js,/readwrite|\.setItem\(|\.deleteDatabase\(|fetch\(|postMessage\(|\.innerHTML/);
+  const check={},nodes={check,status:{},notes:{replaceChildren(){},childElementCount:0}};
+  let opened=0;
+  const window={};
+  window.top=window.self=window;
+  new Script(js).runInNewContext({window,document:{getElementById:id=>nodes[id]},
+    localStorage:{getItem:()=>null},indexedDB:{open(){opened++;throw Error('blocked')}}});
+  assert.equal(opened,0);
+  await check.onclick();
+  assert.equal(opened,1);
+  assert.match(nodes.status.textContent,/could not be read/);
+  assert.equal(check.disabled,false);
 });

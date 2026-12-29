@@ -1,0 +1,1867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+  <title>Dual Doc v2026.12.29.5</title>
+  <meta name="theme-color" content="#121212">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./favicon.ico">
+<link rel="icon" type="image/png" sizes="16x16" href="./icon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="./icon-48.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta property="og:image" content="https://notebook.themaptable.com/DualDoc.png">
+<meta property="og:image:width" content="400"><meta property="og:image:height" content="200">
+  <style>
+    :root {
+      --bg-color: #121212;
+      --surface-color: #1e1e1e;
+      --border-color: #333333;
+      --text-color: #e0e0e0;
+      --accent-color: #007acc;
+      --accent-hover: #005999;
+      --active-color: #ff9800;
+      --active-color-locked: #e65100;
+      --pane-active-border: #007acc;
+      --font-size: 16px;
+      --top-bar-height: 86px;
+      --bottom-bar-height: 82px;
+    }
+
+    .light-theme {
+      --bg-color: #f5f5f5;
+      --surface-color: #ffffff;
+      --border-color: #dddddd;
+      --text-color: #212121;
+      --accent-color: #0056b3;
+      --accent-hover: #003d82;
+      --active-color: #e65100;
+      --active-color-locked: #b71c1c;
+      --pane-active-border: #0056b3;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Resizable Application Shell via Visual Viewport */
+    #app {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background-color: var(--bg-color);
+    }
+
+    /* Multi-line Floating Top Menu */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      background-color: var(--surface-color);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      gap: 6px;
+      z-index: 20;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .file-info {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .file-title-input {
+      background: transparent;
+      border: none;
+      border-bottom: 1px dashed transparent;
+      color: var(--text-color);
+      font-size: 0.85rem;
+      font-weight: 600;
+      outline: none;
+      max-width: 160px;
+    }
+
+    .file-title-input:focus {
+      border-bottom-color: var(--accent-color);
+    }
+
+    .app-version {
+      font-size: 0.7rem;
+      opacity: 0.75;
+    }
+
+    .button-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .btn {
+      background: var(--bg-color);
+      color: var(--text-color);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 36px;
+      min-height: 36px;
+      white-space: nowrap;
+      touch-action: manipulation;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    .btn:active, .btn.active {
+      background-color: var(--accent-color);
+      color: #ffffff;
+      border-color: var(--accent-color);
+    }
+
+    .btn.modifier-single {
+      background-color: var(--active-color);
+      color: #ffffff;
+      border-color: var(--active-color);
+    }
+
+    .btn.modifier-locked {
+      background-color: var(--active-color-locked);
+      color: #ffffff;
+      border-color: var(--active-color-locked);
+    }
+
+    .separator {
+      width: 1px;
+      height: 20px;
+      background-color: var(--border-color);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    /* Workspace / Document View Container */
+    .workspace {
+      position: absolute;
+      top: var(--top-bar-height);
+      bottom: var(--bottom-bar-height);
+      left: 0;
+      right: 0;
+      display: flex;
+      gap: 2px;
+      background-color: var(--border-color);
+      overflow: hidden;
+      transition: top 0.2s ease, bottom 0.2s ease;
+    }
+
+    /* Viewport extensions when toolbars are toggled off */
+    body.top-hidden .top-bar {
+      transform: translateY(-100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    body.top-hidden .workspace {
+      top: 0px !important;
+    }
+
+    body.bottom-hidden .bottom-bar {
+      transform: translateY(100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    body.bottom-hidden .workspace {
+      bottom: 0px !important;
+    }
+
+    /* Pane & Canvas Layout */
+    .doc-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-color);
+      position: relative;
+      outline: 2px solid transparent;
+      transition: outline-color 0.2s;
+      overflow: hidden;
+    }
+
+    .doc-pane.active-pane {
+      outline-color: var(--pane-active-border);
+      z-index: 2;
+    }
+
+    .pane-header {
+      background-color: var(--surface-color);
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-color);
+    }
+
+    .pane-badge {
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+    }
+
+    .doc-pane.active-pane .pane-badge {
+      background-color: var(--accent-color);
+      color: #fff;
+    }
+
+    .editor-container {
+      flex: 1;
+      min-height: 0;
+      padding: 12px;
+    }
+
+    .editor {
+      display: block;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      outline: none;
+      resize: none;
+      background: transparent;
+      color: var(--text-color);
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .editor, .caret-measure {
+      font-family: "Courier New", Courier, monospace;
+      font-size: var(--font-size);
+      line-height: 1.5;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+      tab-size: 4;
+    }
+
+    .editor.no-wrap, .caret-measure.no-wrap {
+      white-space: pre;
+      overflow-wrap: normal;
+    }
+
+    .caret-measure {
+      position: fixed;
+      top: 0;
+      left: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Floating Bottom Menu */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background-color: var(--surface-color);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 8px;
+      z-index: 20;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .bar-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Minimalist Floating Circle Menu Toggle Button */
+    .floating-toggle-circle {
+      position: fixed;
+      bottom: calc(var(--bottom-bar-height) + 12px);
+      right: 16px;
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      color: white;
+      font: 24px/1 system-ui, sans-serif;
+      border-radius: 50%;
+      background-color: var(--accent-color);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      z-index: 100;
+      cursor: grab;
+      touch-action: none;
+      transition: background-color .15s;
+    }
+    .floating-toggle-circle:active { cursor: grabbing; background-color: var(--accent-hover); }
+    .floating-toggle-circle:focus-visible { outline: 3px solid var(--text-color); }
+
+    .hidden {
+      display: none !important;
+    }
+
+    #fileInput {
+      display: none;
+    }
+
+    .replace-dialog {
+      position: fixed;
+      inset: 0;
+      margin: auto;
+      width: min(28rem, calc(100% - 2rem));
+      padding: 1rem;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--surface-color);
+      color: var(--text-color);
+    }
+
+    .replace-dialog::backdrop {
+      background: rgb(0 0 0 / 65%);
+    }
+
+    .replace-dialog h2 {
+      font-size: 1.1rem;
+    }
+
+    .replace-dialog p {
+      margin: 0.65rem 0 1rem;
+      overflow-wrap: anywhere;
+    }
+
+    .replace-dialog .button-group {
+      justify-content: flex-end;
+    }
+    [hidden] { display: none !important; }
+    .btn:disabled { opacity: .45; cursor: default; }
+    #appSource { font-size: .84rem; overflow-wrap: anywhere; }
+    #appOptions label { display: flex; align-items: center; gap: .6rem; margin: 1rem 0; }
+    #appOptions .actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+    #btnOptions.update-ready { border-color: var(--active-color); }
+    #notebookDialog {
+      width:min(46rem,96vw); height:min(42rem,92dvh); max-height:96dvh;
+      padding:0; border-radius:14px; overflow:hidden; font:normal 14px/1.4 system-ui,sans-serif;
+      --faint:color-mix(in srgb,var(--text-color) 72%,var(--surface-color));
+      --blue:color-mix(in srgb,var(--accent-color) 62%,var(--text-color));
+      --tint:color-mix(in srgb,var(--accent-color) 14%,var(--surface-color));
+      --ok:#63d6ae; --danger:#ffa29f;
+    }
+    .light-theme #notebookDialog {--ok:#006849;--danger:#b71c1c;color-scheme:light}
+    #notebookDialog[open] {display:flex;flex-direction:column}
+    #notebookDialog .btn {font:500 13px/1.3 system-ui,sans-serif;white-space:normal;gap:6px;border-radius:8px;padding:7px 11px}
+    #notebookDialog .btn:hover {border-color:var(--blue)}
+    #notebookDialog :focus-visible {outline:2px solid var(--blue);outline-offset:-2px}
+    #notebookDialog button {touch-action:manipulation;cursor:pointer}
+    .library-head,.library-actions,.library-row,.library-tools,.library-tabs,.note-main,.note-actions {display:flex;align-items:center;gap:8px}
+    .library-head,.library-tools,.library-tabs,.library-actions {padding:12px 18px}
+    .library-head {justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--border-color)}
+    .library-head h2 {font-size:21px;font-weight:650;letter-spacing:-.5px}
+    .library-head>div:first-child {flex:1;min-width:140px}
+    #connectionState {display:flex;align-items:center;gap:6px;color:var(--faint);font-size:12px}
+    #connectionState::before {content:"";height:7px;width:7px;border-radius:50%;background:currentColor}
+    #connectionState[data-state="ready"]::before {background:var(--ok)}
+    #connectionState[data-state="busy"]::before {background:var(--blue)}
+    #connectionState[data-state="error"]::before {background:var(--active-color)}
+    #indexBody {min-height:0;overflow:auto;flex:1;overscroll-behavior:contain}
+    #accountFrame {display:block;width:100%;height:min(28rem,60dvh);border:0;border-bottom:1px solid var(--border-color)}
+    .library-tools {padding-bottom:0}
+    #newNoteTitle {width:100%;margin-bottom:1rem}
+    #newNoteDialog {font:normal 15px/1.4 system-ui,sans-serif}
+    .library-tools input,.library-tools select,#newNoteTitle {min-width:0;border:1px solid var(--border-color);font:inherit;background:var(--bg-color);color:var(--text-color);border-radius:8px;padding:9px;user-select:text}
+    .library-tools input {flex:1;width:100%}
+    .library-tabs {overflow-x:auto;gap:4px;scrollbar-width:thin;border-bottom:1px solid var(--border-color)}
+    #notebookDialog .library-tabs button {border:0;white-space:nowrap;padding:6px 10px;background:none;color:var(--faint);min-height:32px}
+    #notebookDialog .library-tabs [aria-pressed="true"] {background:var(--tint);color:var(--blue);font-weight:650}
+    .library-tabs span {font-variant-numeric:tabular-nums;font-size:12px}
+    #noteList {padding:0 18px 4px}
+    .library-row {flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--border-color)}
+    .library-row:last-child {border:0}
+    .note-main {flex:1;min-width:0;text-align:left;background:none;color:inherit;border:0;padding:4px 0;font:inherit}
+    .note-main:hover strong {color:var(--blue)}
+    .note-main>span {min-width:0}
+    .note-main strong {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:600}
+    .note-main small {display:block;font-size:12px;color:var(--faint);overflow-wrap:anywhere;margin-top:3px}
+    .note-main .pin {color:var(--active-color);margin-right:5px}
+    .note-main .synced {color:var(--ok)}
+    .note-main .attention {color:var(--active-color)}
+    #notebookDialog .more {background:none;font-weight:bold;letter-spacing:1px}
+    .note-actions {flex-basis:100%;flex-wrap:wrap;padding:6px 0}
+    #notebookDialog .danger {color:var(--danger)}
+    #notebookDialog .library-actions {flex-wrap:wrap;border-top:1px solid var(--border-color);background:var(--surface-color);padding-block:10px}
+    #notebookDialog #notebookMessage {margin:0;max-height:5em;overflow:auto;font-size:13px;color:var(--faint);padding:7px 18px;background:var(--tint)}
+    #notebookMessage:empty {display:none}
+    #noteList .empty {margin:1.8rem auto;text-align:center;max-width:34ch;color:var(--faint)}
+    @media(max-width:540px) {
+      #notebookDialog {width:100%;max-width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0}
+      .library-head,.library-tools,.library-actions,.library-tabs,#noteList {padding-inline:12px}
+      .library-head>div:first-child {min-width:100%;display:flex;align-items:center;justify-content:space-between}
+      .library-head form {margin-left:auto}
+      #notebookDialog .btn {padding-inline:9px}
+      .library-tools input {font-size:16px}
+      .library-tools select {max-width:36%}
+      #notebookDialog .library-tabs button {font-size:12px;padding-inline:6px;gap:4px}
+      .library-tabs {gap:1px}
+      .library-row {gap:5px}
+      .library-actions {padding-bottom:max(10px,env(safe-area-inset-bottom))}
+    }
+    @media(max-height:480px) {
+      #notebookDialog .library-head>div:first-child {display:none}
+      #notebookDialog .library-head {padding-block:4px}
+      #notebookDialog .library-actions {padding-block:4px}
+    }
+  </style>
+  <link rel="stylesheet" href="./studio.css">
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16" />
+  <path d="M4 12h16" />
+  <path d="M4 19h16" /></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+  <circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49" />
+  <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+  <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+  <path d="m2 2 20 20" /></symbol>
+<symbol id="i-rows-2" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M3 12h18" /></symbol>
+<symbol id="i-messages-square" viewBox="0 0 24 24"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+  <path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1" /></symbol>
+<symbol id="i-panel-left" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M9 3v18" /></symbol>
+<symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+  <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+  <path d="M10 9H8" />
+  <path d="M16 13H8" />
+  <path d="M16 17H8" /></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" />
+  <path d="M12 5v14" /></symbol>
+<symbol id="i-notebook-text" viewBox="0 0 24 24"><path d="M2 6h4" />
+  <path d="M2 10h4" />
+  <path d="M2 14h4" />
+  <path d="M2 18h4" />
+  <rect width="16" height="20" x="4" y="2" rx="2" />
+  <path d="M9.5 8h5" />
+  <path d="M9.5 12H16" />
+  <path d="M9.5 16H14" /></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+  <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" />
+  <path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol>
+<symbol id="i-undo-2" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5" />
+  <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" /></symbol>
+<symbol id="i-redo-2" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5" />
+  <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13" /></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol>
+<symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" />
+  <circle cx="19" cy="12" r="1" />
+  <circle cx="5" cy="12" r="1" /></symbol>
+<symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01" />
+  <path d="M12 12h.01" />
+  <path d="M14 8h.01" />
+  <path d="M16 12h.01" />
+  <path d="M18 8h.01" />
+  <path d="M6 8h.01" />
+  <path d="M7 16h10" />
+  <path d="M8 12h.01" />
+  <rect width="20" height="16" x="2" y="4" rx="2" /></symbol>
+<symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3" />
+  <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+  <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+  <path d="M16 21h3a2 2 0 0 0 2-2v-3" /></symbol>
+<symbol id="i-minimize" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3" />
+  <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+  <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+  <path d="M16 21v-3a2 2 0 0 1 2-2h3" /></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
+  <circle cx="12" cy="12" r="3" /></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" />
+  <path d="m6 6 12 12" /></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+  <path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol>
+<symbol id="i-lock-open" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+  <path d="M7 11V7a5 5 0 0 1 9.9-1" /></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+<symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6" /></symbol>
+<symbol id="i-arrow-left-right" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4" />
+  <path d="M4 7h16" />
+  <path d="m16 21 4-4-4-4" />
+  <path d="M20 17H4" /></symbol>
+<symbol id="i-clipboard-paste" viewBox="0 0 24 24"><path d="M12 14h8" />
+  <path d="M16 4h2a2 2 0 0 1 2 2v2.37" />
+  <path d="m17 17 3-3-3-3" />
+  <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37" />
+  <rect x="8" y="2" width="8" height="4" rx="1" /></symbol>
+<symbol id="i-type" viewBox="0 0 24 24"><path d="M12 4v16" />
+  <path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2" />
+  <path d="M9 20h6" /></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+  <path d="m15 5 4 4" /></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" />
+  <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+  <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+  <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+  <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /></symbol>
+<symbol id="i-columns-2" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M12 3v18" /></symbol>
+<symbol id="i-link-2" viewBox="0 0 24 24"><path d="M9 17H7A5 5 0 0 1 7 7h2" />
+  <path d="M15 7h2a5 5 0 1 1 0 10h-2" />
+  <line x1="8" x2="16" y1="12" y2="12" /></symbol>
+<symbol id="i-unlink" viewBox="0 0 24 24"><path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13" />
+  <path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11" />
+  <path d="M17 20v2" />
+  <path d="M2 7h2" />
+  <path d="M20 17h2" />
+  <path d="M7 2v2" /></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+<symbol id="i-list-checks" viewBox="0 0 24 24"><path d="M13 5h8" />
+  <path d="M13 12h8" />
+  <path d="M13 19h8" />
+  <path d="m3 17 2 2 4-4" />
+  <path d="m3 7 2 2 4-4" /></symbol>
+<symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8" /></symbol>
+<symbol id="i-italic" viewBox="0 0 24 24"><line x1="19" x2="10" y1="4" y2="4" />
+  <line x1="14" x2="5" y1="20" y2="20" />
+  <line x1="15" x2="9" y1="4" y2="20" /></symbol>
+<symbol id="i-heading-2" viewBox="0 0 24 24"><path d="M4 12h8" />
+  <path d="M4 18V6" />
+  <path d="M12 18V6" />
+  <path d="M21 18h-4c0-4 4-3 4-6 0-1.5-2-2.5-4-1" /></symbol>
+<symbol id="i-quote" viewBox="0 0 24 24"><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" />
+  <path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" /></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" />
+  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+  <path d="m7 10 5 5 5-5" /></symbol>
+<symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 5v16" />
+  <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /></symbol>
+<symbol id="i-file-plus-2" viewBox="0 0 24 24"><path d="M11.35 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v5.35" />
+  <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+  <path d="M14 19h6" />
+  <path d="M17 16v6" /></symbol>
+<symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol>
+<symbol id="i-wrap-text" viewBox="0 0 24 24"><path d="m16 16-3 3 3 3" />
+  <path d="M3 12h14.5a1 1 0 0 1 0 7H13" />
+  <path d="M3 19h6" />
+  <path d="M3 5h18" /></symbol>
+<symbol id="i-circle-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" />
+  <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" />
+  <path d="M12 17h.01" /></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9" /></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5" />
+  <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" /></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" />
+  <path d="M12 2v2" />
+  <path d="M12 20v2" />
+  <path d="m4.93 4.93 1.41 1.41" />
+  <path d="m17.66 17.66 1.41 1.41" />
+  <path d="M2 12h2" />
+  <path d="M20 12h2" />
+  <path d="m6.34 17.66-1.41 1.41" />
+  <path d="m19.07 4.93-1.41 1.41" /></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" />
+  <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
+  <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol>
+<symbol id="i-text-cursor" viewBox="0 0 24 24"><path d="M17 22h-1a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4h1" />
+  <path d="M7 22h1a4 4 0 0 0 4-4" />
+  <path d="M7 2h1a4 4 0 0 1 4 4" /></symbol>
+<symbol id="i-panel-right-open" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M15 3v18" />
+  <path d="m10 15-3-3 3-3" /></symbol>
+<symbol id="i-grip-horizontal" viewBox="0 0 24 24"><circle cx="12" cy="9" r="1" />
+  <circle cx="19" cy="9" r="1" />
+  <circle cx="5" cy="9" r="1" />
+  <circle cx="12" cy="15" r="1" />
+  <circle cx="19" cy="15" r="1" />
+  <circle cx="5" cy="15" r="1" /></symbol>
+<symbol id="i-highlighter" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3" />
+  <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" /></symbol>
+<symbol id="i-check-check" viewBox="0 0 24 24"><path d="M18 6 7 17l-5-5" />
+  <path d="m22 10-7.5 7.5L13 16" /></symbol>
+<symbol id="i-message-square-reply" viewBox="0 0 24 24"><path d="M8 18H7l-4 3V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5M11 9l-3 3 3 3m-3-3h7a5 5 0 0 1 5 5v2"/></symbol>
+</defs></svg>
+
+  <div id="app">
+    <button id="edgeTab" aria-label="Restore both documents" title="Tap or drag to reveal the other document" hidden><span></span></button>
+    <div id="dropLine" hidden></div><div id="dragLabel" hidden></div>
+    <button id="restoreMenu" hidden aria-label="Restore menu" title="Restore menu"></button>
+    <div id="toast" role="status" hidden></div>
+    <!-- Multi-Line Floating Top Menu (File & Multi-Doc Controls) -->
+    <header class="top-bar" id="topBar" hidden inert>
+      <div class="file-info">
+<button type="button" data-do="menu" aria-label="Menu" title="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+        <input type="text" id="activeDocTitle" aria-label="Document title" maxlength="150" class="file-title-input" value="new 1.txt" spellcheck="false" title="Click to rename document" />
+        <span class="app-version" id="appVersion"></span>
+      </div>
+
+      <div class="button-group">
+        <button class="btn" id="btnNew" title="New Document">New</button>
+        <button class="btn" id="btnOpen" title="Open a device note or file">Open</button>
+        <button class="btn" id="btnSave" title="Save File">Save</button>
+        <div class="separator"></div>
+        <button class="btn" id="btnSplit" title="Toggle Dual Document Split View">Split</button>
+        <button class="btn hidden" id="btnLayout" title="Toggle Split Layout (Side-by-Side / Top-Bottom)">Layout</button>
+        <button class="btn hidden" id="btnSyncScroll" title="Toggle Synced Scrolling">Sync</button>
+        <div class="separator"></div>
+        <button class="btn active" id="btnWrap" title="Toggle Text Wrap">Wrap</button>
+        <button class="btn" id="btnTheme" title="Toggle Dark/Light Mode">🌙</button>
+        <button class="btn" id="btnNotebook" aria-haspopup="dialog">Notebook</button>
+        <button class="btn" id="btnOptions" aria-haspopup="dialog">App</button>
+      </div>
+    </header>
+
+    <!-- Workspace Container (Dual-Pane Split Support) -->
+    <main class="workspace" id="workspace">
+      <!-- Document Pane 1 -->
+      <div class="doc-pane active-pane" id="pane1" data-doc-id="1">
+        <div class="pane-header">
+          <span id="paneTitle1">new 1.txt</span>
+          <span class="pane-badge" id="paneBadge1">Active</span>
+        </div>
+        <div class="replyBanner" hidden><span></span><button aria-label="Hide instructions" title="Hide instructions">×</button></div>
+        <div class="editor-container">
+          <textarea class="editor" id="editor1" placeholder="Start writing…" aria-labelledby="paneTitle1" wrap="soft" spellcheck="true" autocorrect="on" autocapitalize="sentences"></textarea>
+        </div>
+      </div>
+
+      <div class="strip" id="divider" role="group" aria-label="Split controls" hidden>
+        <button type="button" data-do="lock" aria-label="Protect reference" title="Protect reference"><svg class="ico" aria-hidden="true"><use href="#i-lock-open"/></svg></button>
+        <button type="button" data-do="btnUndo" aria-label="Undo" title="Undo"><svg class="ico" aria-hidden="true"><use href="#i-undo-2"/></svg></button>
+        <button type="button" data-do="btnRedo" aria-label="Redo" title="Redo"><svg class="ico" aria-hidden="true"><use href="#i-redo-2"/></svg></button>
+        <button type="button" data-do="solo" aria-label="Full document" title="Full document"><svg class="ico" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+        <button type="button" data-do="fullscreen" aria-label="Full screen" title="Full screen"><svg class="ico" aria-hidden="true"><use href="#i-maximize"/></svg></button>
+        <button type="button" data-do="orientation" aria-label="Change layout" title="Change layout"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg></button>
+        <button type="button" data-do="flip" aria-label="Swap panes" title="Swap panes"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg></button>
+        <button type="button" data-do="quick" aria-label="Switch documents" title="Switch documents"><svg class="ico" aria-hidden="true"><use href="#i-file-text"/></svg></button>
+        <button id="grip" aria-label="Resize notes. Tap or press Enter for equal sizes" role="separator" aria-valuemin="0" aria-valuemax="100" tabindex="0" title="Drag to resize · Tap for equal sizes"><i></i></button>
+        <button type="button" data-do="linked" aria-label="Scroll together" title="Scroll together"><svg class="ico" aria-hidden="true"><use href="#i-unlink"/></svg></button>
+        <button type="button" data-do="replies" aria-label="Replies" title="Replies"><svg class="ico" aria-hidden="true"><use href="#i-messages-square"/></svg></button>
+        <button type="button" data-do="mark" id="linkPassage" aria-label="Link reply" title="Link reply"><svg class="ico" aria-hidden="true"><use href="#i-message-square-reply"/></svg></button>
+        <button type="button" data-do="copyReply" aria-label="Copy reply" title="Copy reply"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg></button>
+        <button type="button" data-do="zen" aria-label="Hide controls" title="Hide controls"><svg class="ico" aria-hidden="true"><use href="#i-eye-off"/></svg></button>
+        <button type="button" data-do="menu" aria-label="More actions" title="More actions"><svg class="ico" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+      </div>
+      <!-- Document Pane 2 (Hidden until Split is enabled) -->
+      <div class="doc-pane hidden" id="pane2" data-doc-id="2">
+        <div class="pane-header">
+          <span id="paneTitle2">new 2.txt</span>
+          <span class="pane-badge" id="paneBadge2">Inactive</span>
+        </div>
+        <div class="replyBanner" hidden><span></span><button aria-label="Hide instructions" title="Hide instructions">×</button></div>
+        <div class="editor-container">
+          <textarea class="editor" id="editor2" placeholder="Start writing…" aria-labelledby="paneTitle2" wrap="soft" spellcheck="true" autocorrect="on" autocapitalize="sentences"></textarea>
+        </div>
+      </div>
+    </main>
+
+    <!-- Floating Bottom Menu (Indentation, Zoom & Navigation) -->
+    <footer class="bottom-bar" id="bottomBar">
+      <div class="bar-row">
+        <div class="button-group">
+          <button class="btn" id="btnUndo" title="Undo edit" disabled>Undo</button>
+          <button class="btn" id="btnRedo" title="Redo edit" disabled>Redo</button>
+          <button class="btn" id="btnOutdent" aria-label="Outdent" title="Outdent">⇤</button>
+          <button class="btn" id="btnIndent" aria-label="Indent" title="Indent">⇥</button>
+        </div>
+        <div class="separator"></div>
+        <div class="button-group">
+          <button class="btn" id="btnZoomOut" title="Zoom Out View (Smaller Text)">A-</button>
+          <button class="btn" id="btnZoomIn" title="Zoom In View (Larger Text)">A+</button>
+        </div>
+      </div>
+
+      <!-- Shift/Ctrl Modifiers & Cursor Navigation Row -->
+      <div class="bar-row">
+        <div class="button-group">
+          <button class="btn" id="btnShift" title="Shift Key (Off -> Set Point -> Locked)">Shift</button>
+          <button class="btn" id="btnCtrl" title="Ctrl Key (Word / Boundary Jump Toggle)">Ctrl</button>
+        </div>
+        <div class="separator"></div>
+        <div class="button-group">
+          <button class="btn" id="navLeft" title="Move Left">◀</button>
+          <button class="btn" id="navUp" title="Move Up">▲</button>
+          <button class="btn" id="navDown" title="Move Down">▼</button>
+          <button class="btn" id="navRight" title="Move Right">▶</button>
+        </div>
+        <div class="separator"></div>
+        <div class="button-group">
+          <button class="btn" id="navHome" title="Home Position">Home</button>
+          <button class="btn" id="navEnd" title="End Position">End</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Minimalist Circle Menu Toggle -->
+  <div id="dock"><button id="btnToggleMenus" title="Menu · Drag to move" aria-label="Menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button></div>
+  <dialog id="actions" class="replace-dialog" aria-label="Document tools">
+    <header><span class="booklogo"></span><h2 tabindex="-1" autofocus>Dual Doc</h2><button type="button" data-do="settings" aria-label="Settings" title="Settings"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg></button><button type="button" data-do="close" aria-label="Close" title="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <div class="menucontent">
+      <div id="layoutTools"><button type="button" data-do="solo" aria-label="Full document" title="Full document"><svg class="ico" aria-hidden="true"><use href="#i-chevron-down"/></svg><span>Full document</span></button><button type="button" data-do="fullscreen" aria-label="Full screen" title="Full screen"><svg class="ico" aria-hidden="true"><use href="#i-maximize"/></svg><span>Full screen</span></button><button type="button" data-do="replies" aria-label="Replies" title="Replies"><svg class="ico" aria-hidden="true"><use href="#i-messages-square"/></svg><span>Replies</span></button><button type="button" data-do="mark" aria-label="Link reply" title="Link reply"><svg class="ico" aria-hidden="true"><use href="#i-message-square-reply"/></svg><span>Link reply</span></button><button type="button" data-do="orientation" aria-label="Change layout" title="Change layout"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>Change layout</span></button><button type="button" data-do="flip" aria-label="Swap panes" title="Swap panes"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg><span>Swap panes</span></button><button type="button" data-do="lock" aria-label="Protect reference" title="Protect reference"><svg class="ico" aria-hidden="true"><use href="#i-lock-open"/></svg><span>Protect reference</span></button><button type="button" data-do="linked" aria-label="Scroll together" title="Scroll together"><svg class="ico" aria-hidden="true"><use href="#i-unlink"/></svg><span>Scroll together</span></button></div>
+      <div id="selectionTools" hidden>
+        <div class="quick"><button data-do="copyFirst">Copy first</button><button data-do="copySecond">Copy second</button><button data-do="copyBoth">Copy both</button>
+        <button data-do="insert">Insert into active</button><button data-do="replace">Replace active selection</button><button data-do="clear">Clear selections</button></div>
+      </div>
+      <div class="quick" id="movePassage" hidden><button data-do="earlier">Move earlier</button><button data-do="later">Move later</button></div>
+      <div class="choices primaryActions"><button type="button" data-do="btnNotebook" aria-label="Notebook" title="Notebook"><svg class="ico" aria-hidden="true"><use href="#i-notebook-text"/></svg><span>Notebook</span></button><button type="button" data-do="btnNew" aria-label="New" title="New"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>New</span></button><button type="button" data-do="btnSave" aria-label="Save" title="Save"><svg class="ico" aria-hidden="true"><use href="#i-save"/></svg><span>Save</span></button><button type="button" data-do="copy" aria-label="Copy" title="Copy"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+      <p id="modeHint"></p>
+      <div class="quick" id="replyTools"><button type="button" data-do="next" aria-label="Next unanswered" title="Next unanswered"><svg class="ico" aria-hidden="true"><use href="#i-chevron-down"/></svg><span>Next unanswered</span></button><button type="button" data-do="syncPoints" aria-label="Follow passages" title="Follow passages"><svg class="ico" aria-hidden="true"><use href="#i-highlighter"/></svg><span>Follow passages</span></button><button type="button" data-do="copyReply" aria-label="Copy reply" title="Copy reply"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy reply</span></button></div>
+      <label class="field">Active document<input type="text" id="docName" maxlength="150" autocomplete="off"></label>
+      <div id="stats"></div>
+      <div class="tools"><button type="button" data-do="btnUndo" aria-label="Undo" title="Undo"><svg class="ico" aria-hidden="true"><use href="#i-undo-2"/></svg></button><button type="button" data-do="btnRedo" aria-label="Redo" title="Redo"><svg class="ico" aria-hidden="true"><use href="#i-redo-2"/></svg></button><button type="button" data-do="btnZoomOut" aria-label="Smaller text" title="Smaller text"><svg class="ico" aria-hidden="true"><use href="#i-type"/></svg></button><button type="button" data-do="btnZoomIn" aria-label="Larger text" title="Larger text"><svg class="ico" aria-hidden="true"><use href="#i-type"/></svg></button><button type="button" data-do="pad" aria-label="Cursor tools" title="Cursor tools"><svg class="ico" aria-hidden="true"><use href="#i-keyboard"/></svg></button><button type="button" data-do="zen" aria-label="Hide controls" title="Hide controls"><svg class="ico" aria-hidden="true"><use href="#i-eye-off"/></svg></button></div>
+      <div class="menulist"><button type="button" data-do="quick" aria-label="Switch documents" title="Switch documents"><svg class="ico" aria-hidden="true"><use href="#i-file-text"/></svg><span>Switch documents</span></button><button type="button" data-do="side" id="edgeSide" aria-label="Move edge tab" title="Move edge tab"><svg class="ico" aria-hidden="true"><use href="#i-panel-right-open"/></svg><span>Move edge tab</span></button><button type="button" data-do="respond" aria-label="Start a new message and reply" title="Start a new message and reply"><svg class="ico" aria-hidden="true"><use href="#i-clipboard-paste"/></svg><span>Start a new message and reply</span></button><button type="button" data-do="switch" aria-label="Switch document" title="Switch document"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg><span>Switch document</span></button><button type="button" data-do="pair" aria-label="Compare notes" title="Compare notes"><svg class="ico" aria-hidden="true"><use href="#i-rows-2"/></svg><span>Compare notes</span></button><button type="button" data-do="create" aria-label="New device note" title="New device note"><svg class="ico" aria-hidden="true"><use href="#i-file-plus-2"/></svg><span>New device note</span></button><button type="button" data-do="btnOpen" aria-label="Open note or file" title="Open note or file"><svg class="ico" aria-hidden="true"><use href="#i-folder-open"/></svg><span>Open note or file</span></button><button type="button" data-do="export" aria-label="Export plain text" title="Export plain text"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg><span>Export plain text</span></button><button type="button" data-do="styled" aria-label="Document styling" title="Document styling"><svg class="ico" aria-hidden="true"><use href="#i-highlighter"/></svg><span>Document styling</span></button><button type="button" data-do="settings" aria-label="Appearance and app settings" title="Appearance and app settings"><svg class="ico" aria-hidden="true"><use href="#i-palette"/></svg><span>Appearance and app settings</span></button></div>
+      <small id="saveState"></small>
+    </div>
+  </dialog>
+  <dialog class="replace-dialog" id="pairOptions"><header><h2>Compare notes</h2><button type="button" data-do="close" aria-label="Close" title="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></header><p id="pairInfo"></p>
+  <div class="menulist"><button type="button" data-do="openFirst" aria-label="Choose reference" title="Choose reference"><svg class="ico" aria-hidden="true"><use href="#i-book-open"/></svg><span>Choose reference</span></button><button type="button" data-do="openSecond" aria-label="Choose reply" title="Choose reply"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg><span>Choose reply</span></button><button type="button" data-do="flip" aria-label="Swap pane positions" title="Swap pane positions"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg><span>Swap pane positions</span></button><button type="button" data-do="solo" aria-label="Full document" title="Full document"><svg class="ico" aria-hidden="true"><use href="#i-chevron-down"/></svg><span>Full document</span></button><button type="button" data-do="swap" aria-label="Swap roles" title="Swap roles"><svg class="ico" aria-hidden="true"><use href="#i-arrow-left-right"/></svg><span>Swap roles</span></button><button type="button" data-do="lock" aria-label="Protect reference" title="Protect reference"><svg class="ico" aria-hidden="true"><use href="#i-lock-open"/></svg><span>Protect reference</span></button><button type="button" data-do="orientation" aria-label="Switch orientation" title="Switch orientation"><svg class="ico" aria-hidden="true"><use href="#i-columns-2"/></svg><span>Switch orientation</span></button><button type="button" data-do="linked" aria-label="Link scrolling" title="Link scrolling"><svg class="ico" aria-hidden="true"><use href="#i-link-2"/></svg><span>Link scrolling</span></button></div></dialog>
+  <dialog class="replace-dialog" id="composer"><header><h2>Start a new message and reply</h2><button type="button" data-do="close" aria-label="Close" title="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <p>Paste the message below. It and your new reply will open as two device notes. Existing device notes stay in your notebook.</p>
+    <textarea id="original" placeholder="Paste or type the message…" aria-label="Original message"></textarea>
+    <button class="btn active" data-do="begin">Start reply</button>
+  </dialog>
+  <dialog id="styling" class="replace-dialog"><header><h2>Document styling</h2><button type="button" data-do="close" aria-label="Close" title="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></header><p>Select text in the editor first. Formatting uses Markdown so the document stays readable as plain text.</p>
+  <div class="tools"><button type="button" data-do="bold" aria-label="Bold" title="Bold"><svg class="ico" aria-hidden="true"><use href="#i-bold"/></svg></button><button type="button" data-do="italic" aria-label="Italic" title="Italic"><svg class="ico" aria-hidden="true"><use href="#i-italic"/></svg></button><button type="button" data-do="heading" aria-label="Heading" title="Heading"><svg class="ico" aria-hidden="true"><use href="#i-heading-2"/></svg></button><button type="button" data-do="list" aria-label="Checklist" title="Checklist"><svg class="ico" aria-hidden="true"><use href="#i-list-checks"/></svg></button><button type="button" data-do="quote" aria-label="Quote" title="Quote"><svg class="ico" aria-hidden="true"><use href="#i-quote"/></svg></button></div>
+  <div id="reader"></div></dialog>
+  <dialog id="manualCopy" class="replace-dialog"><header><h2>Copy text</h2><button type="button" data-do="close" aria-label="Close" title="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></header><p>Use your device’s Copy command on the selected text.</p><textarea id="toCopy" aria-label="Copy text" readonly></textarea></dialog>
+  <div class="caret-measure" id="caretMeasure" aria-hidden="true"></div>
+
+  <dialog class="ddSheet" id="accountSheet" aria-label="Account and devices">
+    <header><h2>Account &amp; devices</h2><button id="backToList">Back to notes</button></header>
+    <iframe id="accountFrame" title="Notebook account and device approval" hidden></iframe>
+  </dialog>
+  <dialog class="ddSheet" id="shares" aria-labelledby="shareTitle">
+    <header><h2 id="shareTitle">Sharing</h2><button id="shareClose">Done</button></header>
+    <p id="shareStatus" role="status" hidden></p>
+    <div id="shareBody"></div>
+  </dialog>
+  <dialog class="replace-dialog" id="notebookDialog" aria-labelledby="notebookTitle">
+    <header class="library-head">
+      <div><h2 id="notebookTitle">Notebook</h2><div id="connectionState" role="status">Device only</div></div>
+      <button class="btn" id="accountConnect" aria-label="Account and devices">Connect notebook</button>
+      <button class="btn" id="syncNow" hidden>Sync now</button>
+      <form method="dialog"><button class="btn active">Done</button></form>
+    </header>
+    <div id="pickPanes" hidden></div>
+    <p id="notebookMessage" role="status"></p>
+    <div id="indexBody">
+      <div id="hostedChoice" hidden>
+        <strong id="windowGuide">Keep the account window open for sync.</strong>
+        <a href="https://notebook.themaptable.com/">Use the single-tab editor</a>
+        <span>Device-only notes stay here.</span>
+      </div>
+
+      <div class="library-tools">
+        <input type="search" id="findNote" aria-label="Search titles and device text" placeholder="Search notes" title="Search all titles and text on this device" autocomplete="off">
+        <select id="orderNotes" aria-label="Sort notes"><option value="recent">Recent</option><option value="name">A–Z</option></select>
+      </div>
+      <nav class="library-tabs" aria-label="Filter notes">
+        <button class="btn" data-filter="all" aria-pressed="true">All <span></span></button>
+        <button class="btn" data-filter="device" aria-pressed="false">Device <span></span></button>
+        <button class="btn" data-filter="cloud" aria-pressed="false">Cloud <span></span></button>
+        <button class="btn" data-filter="shared">Shared <span></span></button>
+        <button class="btn" data-filter="pinned" aria-pressed="false">Pinned <span></span></button>
+        <button class="btn" data-filter="review" aria-pressed="false">Review <span></span></button>
+        <button class="btn" data-filter="trash" aria-pressed="false">Trash <span></span></button>
+      </nav>
+      <div class="shareShortcuts"><button id="requestsButton">Requests</button><button id="shareProfile">Sharing ID &amp; privacy</button></div>
+      <div id="noteList" aria-label="Notes"></div>
+    </div>
+    <footer class="library-actions">
+      <button class="btn active" id="createNote">+ New note</button>
+      <button class="btn" id="keepActive" title="Keep active document on device">Keep active document</button>
+      <button class="btn" id="browseFile">Open a file…</button>
+      <button class="btn" id="exportFile" hidden>Export active note</button>
+    </footer>
+  </dialog>
+  <dialog class="replace-dialog" id="newNoteDialog" aria-labelledby="createNoteTitle">
+    <form method="dialog">
+      <h2 id="createNoteTitle">New device note</h2>
+      <p>Give the note a title. You can sync it later from Notebook.</p>
+      <input id="newNoteTitle" aria-label="Note title" required maxlength="150" autocomplete="off" autofocus>
+      <div class="button-group">
+        <button class="btn" type="button" id="cancelCreate">Cancel</button>
+        <button class="btn active" type="submit" value="create">Create and open</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="replace-dialog" id="appOptions" aria-labelledby="optionsTitle">
+    <h2 id="optionsTitle">Dual Doc settings</h2>
+    <label class="field">Theme<select id="scheme"><option value="dark">Dark</option><option value="light">Light</option><option value="auto">Follow device</option></select></label>
+    <label class="field">Palette<select id="palette"><option value="iris">Iris · purple</option><option value="mint">Mint · teal</option><option value="ember">Ember · peach</option><option value="slate">Slate · blue</option></select></label>
+    <label class="field">Text<select id="typeface"><option value="sans">Sans serif</option><option value="mono">Monospace</option><option value="serif">Serif</option></select></label>
+    <label><input type="checkbox" id="wrapLines"> Wrap lines</label>
+    <p id="appSource"></p>
+    <label><input type="checkbox" id="showFloat" checked> Show movable menu with one document</label>
+    <div class="actions">
+      <button class="btn" id="installApp">Install app</button>
+      <button class="btn" id="checkUpdate">Check for updates</button>
+      <button class="btn active" id="applyUpdate" hidden>Restart to update</button>
+      <a class="btn" id="repairApp" hidden href="/repair" >Refresh app files</a>
+    </div>
+    <p id="appStatus" role="status"></p>
+    <form method="dialog" class="button-group"><button class="btn">Done</button></form>
+  </dialog>
+
+  <!-- Hidden Native File Input -->
+  <input type="file" id="fileInput" accept=".txt,.md,.js,.html,.css,.json,.csv,text/*" />
+
+  <dialog class="replace-dialog" id="replaceDialog" aria-labelledby="replaceTitle" aria-describedby="replaceMessage">
+    <form method="dialog">
+      <h2 id="replaceTitle">Unsaved changes</h2>
+      <p id="replaceMessage"></p>
+      <div class="button-group">
+        <button class="btn" value="cancel" autofocus>Cancel</button>
+        <button class="btn" id="replaceDiscard" value="discard">Discard changes</button>
+        <button class="btn active" id="replaceSave" value="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="./note-index.js"></script>
+  <script src="./device-notes.js"></script>
+  <script src="./history.js"></script>
+  <script src="./blocks.js"></script>
+  <script src="./rail.js"></script>
+  <script src="./studio.js"></script>
+  <script src="./floating.js" defer></script>
+  <script src="./qr.js" defer></script>
+  <script src="./sharing-ui.js" defer></script>
+  <script src="./notebook-launch.js" defer></script>
+  <script src="./offline.js" defer></script>
+  <script>
+    (function () {
+      // DOM References
+      const app = document.getElementById('app');
+      const topBar = document.getElementById('topBar');
+      const bottomBar = document.getElementById('bottomBar');
+      const workspace = document.getElementById('workspace');
+      const activeDocTitle = document.getElementById('activeDocTitle');
+      const fileInput = document.getElementById('fileInput');
+      const replaceDialog = document.getElementById('replaceDialog');
+      const replaceTitle = document.getElementById('replaceTitle');
+      const replaceMessage = document.getElementById('replaceMessage');
+      const replaceDiscard = document.getElementById('replaceDiscard');
+      const replaceSave = document.getElementById('replaceSave');
+
+      // Top Menu Buttons
+      const btnNew = document.getElementById('btnNew');
+      const btnOpen = document.getElementById('btnOpen');
+      const btnSave = document.getElementById('btnSave');
+      const btnSplit = document.getElementById('btnSplit');
+      const btnLayout = document.getElementById('btnLayout');
+      const btnSyncScroll = document.getElementById('btnSyncScroll');
+      const btnWrap = document.getElementById('btnWrap');
+      const btnTheme = document.getElementById('btnTheme');
+
+      // Panes & Editors
+      const pane1 = document.getElementById('pane1');
+      const pane2 = document.getElementById('pane2');
+      const paneTitle1 = document.getElementById('paneTitle1');
+      const paneTitle2 = document.getElementById('paneTitle2');
+      const paneBadge1 = document.getElementById('paneBadge1');
+      const paneBadge2 = document.getElementById('paneBadge2');
+      const editor1 = document.getElementById('editor1');
+      const editor2 = document.getElementById('editor2');
+      const caretMeasure = document.getElementById('caretMeasure');
+
+      // Bottom Menu Buttons
+      const btnIndent = document.getElementById('btnIndent');
+      const btnOutdent = document.getElementById('btnOutdent');
+      const btnZoomOut = document.getElementById('btnZoomOut');
+      const btnZoomIn = document.getElementById('btnZoomIn');
+      const btnShift = document.getElementById('btnShift');
+      const btnCtrl = document.getElementById('btnCtrl');
+      const navLeft = document.getElementById('navLeft');
+      const navUp = document.getElementById('navUp');
+      const navDown = document.getElementById('navDown');
+      const navRight = document.getElementById('navRight');
+      const navHome = document.getElementById('navHome');
+      const navEnd = document.getElementById('navEnd');
+
+      // State Variables
+      let activeDocId = 1;
+      let firstDocId = 1;
+      let isSplit = false;
+      let splitMode = 'side'; // 'side' or 'stack'
+      let syncScroll = false;
+      let fontSize = 17;
+      let studio;
+      let isDarkTheme = true;
+      let isTextWrapped = true;
+      let shiftState = 0; // 0 = OFF, 1 = SINGLE (Set Point), 2 = LOCKED
+      let isCtrlActive = false;
+      let shiftAnchor = null;
+
+      const editors = { 1: editor1, 2: editor2 };
+      const panes = { 1: pane1, 2: pane2 };
+      const paneTitles = { 1: paneTitle1, 2: paneTitle2 };
+      const documents = { 1: null, 2: null };
+      const undoButton = document.getElementById('btnUndo');
+      const redoButton = document.getElementById('btnRedo');
+      const histories = {};
+      function updateHistoryButtons() {
+        undoButton.disabled = editors[activeDocId].readOnly || !histories[activeDocId].canUndo();
+        redoButton.disabled = editors[activeDocId].readOnly || !histories[activeDocId].canRedo();
+      }
+      for (const id of [1, 2]) {
+        histories[id] = createEditorHistory(editors[id], (restored = false, range) => {
+          updateDocumentText(id,range);
+          if (activeDocId === id) updateHistoryButtons();
+          if (restored && activeDocId === id) resetShift();
+          studio?.changed(id,restored);
+        }, () => {
+          const doc=documents[id];
+          return doc && 'nextLinks' in doc ? doc.nextLinks : doc?.links ?? null;
+        }, links => { documents[id].nextLinks=links; });
+      }
+      undoButton.onclick = () => histories[activeDocId].travel(false);
+      redoButton.onclick = () => histories[activeDocId].travel(true);
+      document.addEventListener('keydown', event => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing ||
+            event.target.closest('input, dialog, [contenteditable]')) return;
+        const key = event.key.toLowerCase();
+        if (key !== 'z' && !(key === 'y' && !event.shiftKey)) return;
+        event.preventDefault();
+        if(editors[activeDocId].readOnly)return;
+        histories[activeDocId].travel(key === 'y' || event.shiftKey);
+      });
+      let nextNewNumber = 3;
+      let pendingOpenId = null;
+      let useStandardFileChooser = typeof window.showOpenFilePicker !== 'function';
+      let fileBusy = false;
+      const STORAGE_NEXT_NAME = 'mobile_editor_next_name';
+      const STORAGE_VIEW = 'dual_doc_view';
+
+      /* 1. Visual Viewport API for dynamic keyboard/screen resizes */
+      function updateVisualViewport() {
+        if (window.visualViewport) {
+          app.style.height = window.visualViewport.height + 'px';
+          app.style.top = window.visualViewport.offsetTop + 'px';
+          app.style.left = window.visualViewport.offsetLeft + 'px';
+          app.style.width = window.visualViewport.width + 'px';
+        }
+        updateBarDimensions();
+      }
+
+      function updateBarDimensions() {
+        if (topBar && bottomBar) {
+          const topH = topBar.offsetHeight;
+          const bottomH = bottomBar.offsetHeight;
+          if (topH > 0) document.documentElement.style.setProperty('--top-bar-height', topH + 'px');
+          if (bottomH > 0) document.documentElement.style.setProperty('--bottom-bar-height', bottomH + 'px');
+        }
+      }
+
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', updateVisualViewport);
+        window.visualViewport.addEventListener('scroll', updateVisualViewport);
+      }
+      window.addEventListener('resize', updateBarDimensions);
+      const barObserver = new ResizeObserver(updateBarDimensions);
+      barObserver.observe(topBar);
+      barObserver.observe(bottomBar);
+
+      /* 2. Application Init & Persistence */
+      function readStorage(key) {
+        try {
+          return localStorage.getItem(key);
+        } catch {
+          return null;
+        }
+      }
+
+      function readRecord(key) {
+        try {
+          return JSON.parse(readStorage(key));
+        } catch {
+          return null;
+        }
+      }
+
+      function writeStorage(key, value) {
+        try {
+          localStorage.setItem(key, value);
+        } catch {
+          // Editing and file export can continue when browser storage is unavailable.
+        }
+      }
+
+      function draftKey(id) {
+        return 'dual_doc_draft_' + id;
+      }
+
+      function normalizeLineBreaks(text) {
+        return text.replace(/\r\n?/g, '\n');
+      }
+
+      function replaceEditorText(id, text) {
+        const editor = editors[id];
+        editor.value = text;
+        editor.setSelectionRange(0, 0);
+        editor.scrollTop = 0;
+        editor.scrollLeft = 0;
+        histories[id].reset();
+        updateHistoryButtons();
+      }
+
+      function restoreDocument(id, initialText) {
+        const draft = readRecord(draftKey(id));
+        const legacyName = readStorage('mobile_editor_fn' + id);
+        const legacyText = readStorage('mobile_editor_doc' + id);
+        const name = draft?.name || legacyName || `new ${id}.txt`;
+        const text = normalizeLineBreaks(draft?.text ?? legacyText ?? initialText);
+        const lineEnding = draft?.lineEnding ?? legacyText?.match(/\r\n|\r|\n/)?.[0];
+        documents[id] = {
+          name,
+          text,
+          savedName: name,
+          savedText: (draft ? draft.dirty : legacyText !== null) ? null : text,
+          links:draft?.links??null,
+          copyOnly: draft?.copyOnly ?? !/\.txt$/i.test(name),
+          lineEnding: lineEnding === '\r\n' || lineEnding === '\r' ? lineEnding : '\n',
+          handle: null,
+        };
+        const match = /^new (\d+)\.txt$/i.exec(name);
+        if (match) nextNewNumber = Math.max(nextNewNumber, Number(match[1]) + 1);
+        paneTitles[id].textContent = name;
+        replaceEditorText(id, text);
+      }
+
+      function persistDocument(id) {
+        const doc = documents[id];
+        if (doc.library) {
+          writeStorage(draftKey(id), JSON.stringify({library:doc.library}));
+          queueDeviceEdit(id,doc);
+          return;
+        }
+        const { name, text, copyOnly, lineEnding } = doc;
+        writeStorage(draftKey(id), JSON.stringify({ name, text, links:doc.links, dirty: isDirty(doc), copyOnly, lineEnding }));
+      }
+
+      function updateDocumentText(id,range) {
+        const doc = documents[id];
+        const text = editors[id].value;
+        if (doc.text !== text || 'nextLinks' in doc) {
+          doc.links='nextLinks' in doc?doc.nextLinks:ReplyBlocks.rebase(doc.links,doc.text,text,range);
+          delete doc.nextLinks;
+          doc.text = text;
+          persistDocument(id);
+        }
+      }
+
+      function restoreView() {
+        const view = readRecord(STORAGE_VIEW);
+        if (!view) return;
+        firstDocId = view.firstDocId === 2 ? 2 : 1;
+        isSplit = view.isSplit === true;
+        activeDocId = isSplit && (view.activeDocId === 1 || view.activeDocId === 2) ? view.activeDocId : firstDocId;
+        splitMode = view.splitMode === 'stack' ? 'stack' : 'side';
+        syncScroll = view.syncScroll === true;
+        isDarkTheme = view.isDarkTheme !== false;
+        isTextWrapped = view.isTextWrapped !== false;
+        fontSize = Number.isFinite(view.fontSize) ? Math.max(10, Math.min(36, view.fontSize)) : 16;
+      }
+
+      function persistView() {
+        writeStorage(STORAGE_VIEW, JSON.stringify({
+          activeDocId, firstDocId, isSplit, splitMode, syncScroll, fontSize, isDarkTheme, isTextWrapped,
+        }));
+      }
+
+      function getActiveEditor() {
+        return editors[activeDocId];
+      }
+
+      async function initApp() {
+        const versionLabel = document.getElementById('appVersion');
+        versionLabel.textContent = document.title.split(' ').pop();
+        versionLabel.title = document.title;
+        nextNewNumber = Math.max(3, Number(readStorage(STORAGE_NEXT_NAME)) || 3);
+        restoreDocument(1, '');
+        restoreDocument(2, '');
+        const remembered=[1,2].map(id=>readRecord(draftKey(id))?.library);
+        if (remembered.some(Boolean)) {
+          app.inert=true;
+          try {
+            for (const [offset,ref] of remembered.entries()) {
+              if (!ref) continue;
+              const row=await deviceNotes.get(ref);
+              if(row) loadLibrary(offset+1,row);
+            }
+          } catch(error){alert('Could not restore device notes: '+error.message);}
+          finally {app.inert=false;}
+        }
+        restoreView();
+        studio = mountStudio({
+          editors,panes,documents,histories,renderView,persistView,alignScroll,setActivePane,useDocument,canReplaceDocument,setFileBusy,
+          get active(){return activeDocId},get first(){return firstDocId},get split(){return isSplit},
+          get side(){return splitMode==='side'},get linked(){return syncScroll},get wrap(){return isTextWrapped},
+          get dark(){return isDarkTheme},get busy(){return fileBusy},
+          set dark(v){isDarkTheme=v},
+          configure(id,first,split,side){
+            firstDocId=first;isSplit=split;activeDocId=id;
+            if(side!=null)splitMode=side?'side':'stack';
+            renderView();setActivePane(id);persistView();
+          }
+        });
+        renderView();
+        setActivePane(activeDocId);
+        updateVisualViewport();
+
+        for (const id of [1, 2]) {
+          editors[id].addEventListener('blur', () => updateDocumentText(id));
+        }
+
+        activeDocTitle.addEventListener('input', () => {
+          if(documents[activeDocId].role==="view")return;
+          const name = activeDocTitle.value.trim();
+          const doc = documents[activeDocId];
+          if (name && name !== doc.name) {
+            doc.handle = null;
+            setDocumentName(activeDocId, name, false);
+            persistDocument(activeDocId);
+          }
+        });
+        activeDocTitle.addEventListener('blur', () => {
+          activeDocTitle.value = documents[activeDocId].name;
+        });
+        activeDocTitle.addEventListener('keydown', event => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            activeDocTitle.blur();
+          }
+        });
+      }
+
+      /* 3. Active Pane Selection & View Preferences */
+      function setActivePane(id) {
+        const changed = activeDocId !== id;
+        if (changed) resetShift();
+        activeDocId = id;
+        const firstActive = id === 1;
+        pane1.classList.toggle('active-pane', firstActive);
+        pane2.classList.toggle('active-pane', !firstActive);
+        paneBadge1.textContent = firstActive ? 'Active' : 'Inactive';
+        paneBadge2.textContent = firstActive ? 'Inactive' : 'Active';
+        activeDocTitle.value = documents[id].name;
+        updateSaveButton();
+        updateHistoryButtons();
+        if (changed) persistView();
+        studio?.activeChanged();
+      }
+
+      function renderView() {
+        const wrap = isTextWrapped ? 'soft' : 'off';
+        for (const id of [1, 2]) {
+          // Give the active document the first position without rewriting either editor.
+          panes[id].style.order = firstDocId === id ? '0' : '2';
+          panes[id].classList.toggle('hidden', !isSplit && firstDocId !== id);
+          editors[id].classList.toggle('no-wrap', !isTextWrapped);
+          if (editors[id].wrap !== wrap) editors[id].wrap = wrap;
+        }
+        workspace.style.flexDirection = splitMode === 'side' ? 'row' : 'column';
+        btnSplit.classList.toggle('active', isSplit);
+        btnLayout.classList.toggle('hidden', !isSplit);
+        btnLayout.classList.toggle('active', splitMode === 'stack');
+        btnSyncScroll.classList.toggle('hidden', !isSplit);
+        btnSyncScroll.classList.toggle('active', syncScroll);
+        btnSyncScroll.setAttribute('aria-pressed', String(syncScroll));
+        btnSyncScroll.title = syncScroll ? 'Scroll independently' : 'Scroll together';
+        btnLayout.title = splitMode==='side' ? 'Stack vertically' : 'Place side by side';
+        btnWrap.classList.toggle('active', isTextWrapped);
+        document.body.classList.toggle('light-theme', !isDarkTheme);
+        btnTheme.textContent = isDarkTheme ? '🌙' : '☀️';
+        document.documentElement.style.setProperty('--font-size', fontSize + 'px');
+        studio?.draw();
+        updateBarDimensions();
+      }
+
+      for (const id of [1, 2]) {
+        panes[id].addEventListener('pointerdown', () => setActivePane(id));
+        editors[id].addEventListener('focus', () => setActivePane(id));
+      }
+
+      btnSplit.addEventListener('click', () => {
+        isSplit = !isSplit;
+        if (!isSplit) firstDocId = activeDocId;
+        renderView();
+        persistView();
+      });
+
+      // Align by progress through each document, even if line wrapping differs.
+      // Ignore only the scroll event we caused. A timed lock loses fast swipes.
+      const mirrored = new WeakMap();
+      function alignScroll(id) {
+        if (!isSplit || !syncScroll) return;
+        const source = studio?.scroller(id)??editors[id], target = studio?.scroller(3-id)??editors[3-id];
+        if(studio?.follow(id,source,target,mirrored))return;
+        const span = source.scrollHeight-source.clientHeight;
+        const otherSpan = target.scrollHeight-target.clientHeight;
+        if (span<=0 || otherSpan<=0) return;
+        const progress = Math.max(0, Math.min(1, source.scrollTop/span));
+        const top = progress*otherSpan;
+        if (Math.abs(target.scrollTop-top)<0.5) return;
+        target.scrollTop = top;
+        mirrored.set(target,target.scrollTop);
+      }
+      for (const id of [1,2]) {
+        panes[id].addEventListener('scroll', event => {
+          const editor=event.target;
+          if(editor!==(studio?.scroller(id)??editors[id]))return;
+          const last = mirrored.get(editor);
+          mirrored.delete(editor);
+          if (last !== editor.scrollTop) alignScroll(id);
+        },{passive:true,capture:true});
+      }
+      btnLayout.addEventListener('click', () => {
+        splitMode = splitMode === 'side' ? 'stack' : 'side';
+        renderView();
+        alignScroll(activeDocId);
+        persistView();
+      });
+
+      btnSyncScroll.addEventListener('click', () => {
+        syncScroll = !syncScroll;
+        renderView();
+        alignScroll(activeDocId);
+        persistView();
+      });
+
+      // Theme & Wrap Toggles
+      btnTheme.addEventListener('click', () => {
+        isDarkTheme = !isDarkTheme;studio?.setScheme(isDarkTheme?"dark":"light");
+        renderView();
+        persistView();
+      });
+
+      btnWrap.addEventListener('click', () => {
+        isTextWrapped = !isTextWrapped;
+        renderView();
+        persistView();
+      });
+
+      /* 4. File New, Open, Save */
+      function setDocumentName(id, name, updateInput = true) {
+        documents[id].name = name;
+        paneTitles[id].textContent = name;
+        if (updateInput && activeDocId === id) activeDocTitle.value = name;
+      }
+
+      function updateSaveButton() {
+        if(documents[activeDocId].library) {
+          btnSave.textContent='Save';btnSave.title='Save to device and sync if connected';return;
+        }
+        const copyOnly = documents[activeDocId].copyOnly;
+        btnSave.textContent = copyOnly ? 'Save Copy' : 'Save';
+        btnSave.title = copyOnly ? 'Download a new plain-text copy' : 'Save File';
+        updateBarDimensions();
+      }
+
+      function setFileBusy(busy) {
+        fileBusy = busy;
+        [btnNew, btnOpen, btnSave, btnSplit, activeDocTitle].forEach(el => el.disabled = busy);
+      }
+
+      function isDirty(doc) {
+        return doc.text !== doc.savedText || doc.name !== doc.savedName;
+      }
+
+      function askBeforeReplacing(title, message, discardLabel, saveLabel = '') {
+        replaceTitle.textContent = title;
+        replaceMessage.textContent = message;
+        replaceDiscard.textContent = discardLabel;
+        replaceSave.textContent = saveLabel;
+        replaceSave.classList.toggle('hidden', !saveLabel);
+        replaceDialog.returnValue = 'cancel';
+        return new Promise(resolve => {
+          replaceDialog.addEventListener('close', () => resolve(replaceDialog.returnValue), { once: true });
+          replaceDialog.showModal();
+        });
+      }
+
+      async function canReplaceDocument(id, action) {
+        updateDocumentText(id);
+        const doc = documents[id];
+        if(doc.library){await doc.writing;return !doc.writeError;}
+        if (!isDirty(doc)) {
+          return action !== 'New' || !doc.text ||
+            await askBeforeReplacing('New document', `Replace “${doc.name}” with an empty document?`, 'Replace') === 'discard';
+        }
+
+        const choice = await askBeforeReplacing('Unsaved changes',
+          `Save your changes to “${doc.name}” before replacing this document?`,
+          'Discard changes', doc.copyOnly ? 'Save Copy' : 'Save');
+        if (choice !== 'save') return choice === 'discard';
+
+        const textBeforeSave = doc.text;
+        const result = await saveDocument(id);
+        if (result === 'saved') return !isDirty(doc);
+        if (result !== 'download' || doc.text !== textBeforeSave) return false;
+        return await askBeforeReplacing('Check your download',
+          `Once you’ve saved the download for “${doc.name}”, you can replace this draft.`, 'Replace') === 'discard';
+      }
+
+      function useDocument(id, name, text, lineEnding = '\n', handle = null, copyOnly = false, library = null, links = null, role = null) {
+        const refreshing = !!library && documents[id]?.library === library;
+        const field = editors[id];
+        const caret = refreshing && [field.selectionStart, field.selectionEnd, field.selectionDirection];
+        const top = field.scrollTop, left = field.scrollLeft;
+        documents[id] = { name, text, savedName: name, savedText: text, copyOnly, lineEnding, handle, library, role, links, storedLinks:JSON.stringify(links), storedName:name,storedText:text };
+        replaceEditorText(id, text);
+        if (refreshing) {
+          field.setSelectionRange(...caret);
+          field.scrollTop = top;
+          field.scrollLeft = left;
+        }
+        studio?.replaced(id,refreshing);
+        setDocumentName(id, name);
+        persistDocument(id);
+        if (activeDocId === id) {
+          resetShift();
+          updateSaveButton();
+          if (!refreshing) editors[id].focus();
+        }
+      }
+
+      btnNew.addEventListener('click', async () => {
+        if (fileBusy) return;
+        const id = activeDocId;
+        setFileBusy(true);
+        try {
+          if (!await canReplaceDocument(id, 'New')) return;
+          let name;
+          do {
+            name = `new ${nextNewNumber++}.txt`;
+          } while (Object.values(documents).some(doc => doc.name === name));
+          useDocument(id, name, '');
+          studio.fresh(id);
+          writeStorage(STORAGE_NEXT_NAME, String(nextNewNumber));
+        } finally {
+          setFileBusy(false);
+        }
+      });
+
+      async function readOpenedText(file) {
+        if (/\.(docx?|odt|pdf|pages|xlsx?|pptx?)$/i.test(file.name)) throw new Error('Unsupported document type');
+        const source = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+        if (source.includes('\0') || source.startsWith('%PDF-')) throw new Error('Binary document');
+        return source;
+      }
+
+      async function loadDocument(id, file, handle = null) {
+        let source;
+        try {
+          source = await readOpenedText(file);
+          updateDocumentText(id);
+          const hadUnsavedChanges = isDirty(documents[id]);
+          if (!await canReplaceDocument(id, 'Open')) return;
+          if (handle && hadUnsavedChanges && !isDirty(documents[id])) {
+            // Save may have just updated the file selected in the open picker.
+            file = await handle.getFile();
+            source = await readOpenedText(file);
+          }
+        } catch {
+          alert('Dual Doc could not read this file as UTF-8 text. Export it as plain text, then open that copy.');
+          return;
+        }
+
+        const lineEnding = source.match(/\r\n|\r|\n/)?.[0] || '\n';
+        const isPlainText = /\.txt$/i.test(file.name) &&
+          (!file.type || file.type === 'text/plain' || file.type === 'application/octet-stream') &&
+          !/^\s*\{\\rtf\d/i.test(source);
+        useDocument(id, file.name, normalizeLineBreaks(source), lineEnding, isPlainText ? handle : null, !isPlainText);
+      }
+
+      document.getElementById('browseFile').addEventListener('click', async () => {
+        document.getElementById('notebookDialog').close();
+        if (fileBusy) return;
+        const id = activeDocId;
+        setFileBusy(true);
+        if (!useStandardFileChooser) {
+          try {
+            const [handle] = await window.showOpenFilePicker();
+            await loadDocument(id, await handle.getFile(), handle);
+            return;
+          } catch (error) {
+            if (error.name === 'AbortError') return;
+            useStandardFileChooser = true;
+            if (navigator.userActivation?.isActive === false) {
+              alert('Press Open again to use the standard file chooser.');
+              return;
+            }
+          } finally {
+            setFileBusy(false);
+          }
+        }
+        setFileBusy(true);
+        pendingOpenId = id;
+        fileInput.click();
+      });
+
+      fileInput.addEventListener('cancel', () => {
+        pendingOpenId = null;
+        setFileBusy(false);
+      });
+      fileInput.addEventListener('change', async event => {
+        const file = event.target.files[0];
+        const id = pendingOpenId;
+        pendingOpenId = null;
+        fileInput.value = '';
+        try {
+          if (file && id !== null) await loadDocument(id, file);
+        } finally {
+          setFileBusy(false);
+        }
+      });
+
+      function downloadDocument(content, name) {
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      async function saveDocument(id) {
+        updateDocumentText(id);
+        const doc = documents[id];
+        if(doc.library){
+          await doc.writing;
+          if(doc.writeError){alert(doc.writeError);return 'cancelled';}
+          window.dispatchEvent(new CustomEvent('notebook-save',{detail:doc.library}));
+          return 'saved';
+        }
+        const { name, text, lineEnding } = doc;
+        const fileText = text.replace(/\n/g, lineEnding);
+        if (doc.copyOnly) {
+          const stem = name.replace(/\.[^.]+$/, '') || 'document';
+          downloadDocument(fileText, stem + '-copy.txt');
+          return 'download';
+        }
+
+        try {
+          let handle = doc.handle;
+          if (!handle && typeof window.showSaveFilePicker === 'function') {
+            handle = await window.showSaveFilePicker({ suggestedName: name });
+          }
+          if (handle) {
+            const writable = await handle.createWritable();
+            try {
+              await writable.write(fileText);
+              await writable.close();
+            } catch (error) {
+              try { await writable.abort(); } catch { /* The stream may already be closed. */ }
+              throw error;
+            }
+            doc.handle = handle;
+            doc.savedText = text;
+            doc.savedName = handle.name;
+            setDocumentName(id, handle.name);
+            persistDocument(id);
+            return 'saved';
+          }
+        } catch (error) {
+          if (error.name === 'AbortError') return 'cancelled';
+          alert('Could not save directly to the file. A download will be offered instead.');
+        }
+
+        downloadDocument(fileText, name);
+        return 'download';
+      }
+
+      btnSave.addEventListener('click', async () => {
+        if (fileBusy) return;
+        setFileBusy(true);
+        try {
+          await saveDocument(activeDocId);
+        } finally {
+          setFileBusy(false);
+        }
+      });
+
+      /* 5. Indentation & Font View Zoom */
+      function lineStart(text, offset) {
+        return offset > 0 ? text.lastIndexOf('\n', offset - 1) + 1 : 0;
+      }
+
+      function lineEnd(text, offset) {
+        const end = text.indexOf('\n', offset);
+        return end === -1 ? text.length : end;
+      }
+
+      function changeIndent(outdent) {
+        if(editors[activeDocId].readOnly)return;
+        const id = activeDocId;
+        const editor = editors[id];
+        editor.focus({ preventScroll: true });
+        const { value, selectionStart, selectionEnd, selectionDirection } = editor;
+        const hasSelection = selectionStart !== selectionEnd;
+        const start = lineStart(value, selectionStart);
+        const end = lineEnd(value, hasSelection && value[selectionEnd - 1] === '\n' ? selectionEnd - 1 : selectionEnd);
+        const original = value.slice(start, end);
+        const lines = original.split('\n');
+        const changedLines = lines.map(line => outdent ? line.replace(/^(?:\t| {1,4})/, '') : '\t' + line);
+        const replacement = changedLines.join('\n');
+        if (replacement === original) return;
+
+        histories[id].beginCommand();
+        editor.setRangeText(replacement, start, end);
+        if (hasSelection) {
+          editor.setSelectionRange(start, start + replacement.length, selectionDirection);
+        } else {
+          const caret = Math.max(start, selectionStart + changedLines[0].length - lines[0].length);
+          editor.setSelectionRange(caret, caret);
+        }
+        histories[id].finishCommand();
+      }
+
+      btnIndent.addEventListener('click', () => changeIndent(false));
+      btnOutdent.addEventListener('click', () => changeIndent(true));
+
+      btnZoomIn.addEventListener('click', () => {
+        fontSize = Math.min(fontSize + 2, 36);
+        renderView();
+        persistView();
+      });
+
+      btnZoomOut.addEventListener('click', () => {
+        fontSize = Math.max(fontSize - 2, 10);
+        renderView();
+        persistView();
+      });
+
+      /* 6. Shift/Ctrl Modifiers & Cursor Navigation */
+      function resetShift() {
+        shiftState = 0;
+        shiftAnchor = null;
+        btnShift.classList.remove('modifier-single', 'modifier-locked');
+        btnShift.textContent = 'Shift';
+      }
+
+      function selectionFocus(editor) {
+        return editor.selectionDirection === 'backward' ? editor.selectionStart : editor.selectionEnd;
+      }
+
+      function selectFrom(editor, anchor, focus) {
+        editor.setSelectionRange(Math.min(anchor, focus), Math.max(anchor, focus),
+          focus < anchor ? 'backward' : 'forward');
+      }
+
+      bottomBar.addEventListener('mousedown', event => {
+        if (event.target.closest('button') && document.activeElement === getActiveEditor()) event.preventDefault();
+      });
+
+      btnShift.addEventListener('click', () => {
+        if (shiftState === 0) {
+          shiftState = 1;
+          shiftAnchor = selectionFocus(getActiveEditor());
+          btnShift.classList.add('modifier-single');
+          btnShift.textContent = 'Shift (1)';
+        } else if (shiftState === 1) {
+          shiftState = 2;
+          shiftAnchor = null;
+          btnShift.classList.remove('modifier-single');
+          btnShift.classList.add('modifier-locked');
+          btnShift.textContent = 'Shift (2)';
+        } else {
+          resetShift();
+        }
+      });
+
+      btnCtrl.addEventListener('click', () => {
+        isCtrlActive = !isCtrlActive;
+        btnCtrl.classList.toggle('active', isCtrlActive);
+      });
+
+      for (const editor of Object.values(editors)) {
+        editor.addEventListener('click', () => {
+          if (shiftState === 1 && editor === getActiveEditor()) {
+            selectFrom(editor, shiftAnchor, selectionFocus(editor));
+            resetShift();
+          }
+        });
+      }
+
+      const graphemes = typeof Intl.Segmenter === 'function'
+        ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+
+      function horizontalTarget(text, offset, direction) {
+        const forward = direction > 0;
+        if (forward ? offset >= text.length : offset <= 0) return offset;
+        if (isCtrlActive) {
+          const part = forward ? text.slice(offset) : text.slice(0, offset);
+          const word = forward
+            ? /^\s*(?:[\p{L}\p{N}\p{M}_]+|[^\s\p{L}\p{N}\p{M}_]+)?/u
+            : /(?:[\p{L}\p{N}\p{M}_]+|[^\s\p{L}\p{N}\p{M}_]+)?\s*$/u;
+          return offset + direction * part.match(word)[0].length;
+        }
+        const index = forward ? offset : offset - 1;
+        const cluster = graphemes?.segment(text).containing(index);
+        if (cluster) return forward ? cluster.index + cluster.segment.length : cluster.index;
+        if (forward) return offset + (text.codePointAt(offset) > 0xffff ? 2 : 1);
+        return offset - (offset > 1 && text.codePointAt(offset - 2) > 0xffff ? 2 : 1);
+      }
+
+      function firstOffset(start, end, matches) {
+        while (start < end) {
+          const middle = Math.floor((start + end) / 2);
+          if (matches(middle)) end = middle;
+          else start = middle + 1;
+        }
+        return start;
+      }
+
+      // Use the editor's width and text styles to find visual rows for touch navigation.
+      // The measurement element never supplies text to either document.
+      let measuredText;
+      function measureCaret(editor) {
+        if (measuredText !== editor.value) {
+          measuredText = editor.value;
+          caretMeasure.textContent = measuredText + '\u200b';
+        }
+        caretMeasure.style.width = editor.clientWidth + 'px';
+        caretMeasure.classList.toggle('no-wrap', !isTextWrapped);
+        const node = caretMeasure.firstChild;
+        const range = document.createRange();
+        const rowHeight = parseFloat(window.getComputedStyle(editor).lineHeight);
+        return offset => {
+          range.setStart(node, offset);
+          range.setEnd(node, offset + 1);
+          const { left, right, top, bottom } = range.getBoundingClientRect();
+          return { left, right, top, bottom, row: Math.floor((top + bottom) / (2 * rowHeight)) };
+        };
+      }
+
+      function rowTarget(editor, offset, action, caretAt) {
+        const { value } = editor;
+        const { left, row } = caretAt(offset);
+        const end = lineEnd(value, offset);
+        const first = firstOffset(lineStart(value, offset), offset, index => caretAt(index).row >= row);
+        const next = firstOffset(offset, end + 1, index => caretAt(index).row > row);
+        if (action === 'home') return first;
+        if (action === 'end') return Math.min(next, end);
+        if ((action === 'up' && first === 0) || (action === 'down' && next > value.length)) return offset;
+
+        // Only search the adjacent row.
+        const neighbor = action === 'up' ? first - 1 : next;
+        const targetRow = caretAt(neighbor).row;
+        const rowFirst = firstOffset(lineStart(value, neighbor), neighbor, index => caretAt(index).row >= targetRow);
+        const rowLast = firstOffset(neighbor, lineEnd(value, neighbor) + 1, index => caretAt(index).row > targetRow) - 1;
+        const right = firstOffset(rowFirst, rowLast, index => caretAt(index).left >= left);
+        if (right === rowFirst) return right;
+        const destination = Math.abs(caretAt(right - 1).left - left) < Math.abs(caretAt(right).left - left) ? right - 1 : right;
+        return graphemes?.segment(value).containing(destination)?.index ?? destination;
+      }
+
+      function revealCaret(editor, offset, caretAt) {
+        if (!editor.clientWidth || !editor.clientHeight) return;
+        const rect = caretAt(offset);
+        if (rect.top < editor.scrollTop) editor.scrollTop = rect.top;
+        else if (rect.bottom > editor.scrollTop + editor.clientHeight) editor.scrollTop = rect.bottom - editor.clientHeight;
+        if (rect.left < editor.scrollLeft) editor.scrollLeft = rect.left;
+        else if (rect.right > editor.scrollLeft + editor.clientWidth) editor.scrollLeft = rect.right - editor.clientWidth;
+      }
+
+      function moveCursor(action) {
+        const editor = getActiveEditor();
+        editor.focus({ preventScroll: true });
+        const { value, selectionStart, selectionEnd, selectionDirection } = editor;
+        const focus = selectionFocus(editor);
+        const caretAt = measureCaret(editor);
+        let target;
+        if (action === 'left' || action === 'right') {
+          if (!shiftState && selectionStart !== selectionEnd) target = action === 'left' ? selectionStart : selectionEnd;
+          else target = horizontalTarget(value, focus, action === 'right' ? 1 : -1);
+        } else if (isCtrlActive) {
+          if (action === 'home') target = 0;
+          else if (action === 'end') target = value.length;
+          else if (action === 'down') target = Math.min(value.length, lineEnd(value, focus) + 1);
+          else {
+            const start = lineStart(value, focus);
+            target = start === focus && start > 0 ? lineStart(value, start - 1) : start;
+          }
+        } else {
+          target = rowTarget(editor, focus, action, caretAt);
+        }
+
+        const anchor = selectionDirection === 'backward' ? selectionEnd : selectionStart;
+        selectFrom(editor, shiftState ? anchor : target, target);
+        revealCaret(editor, target, caretAt);
+        if (shiftState === 1) resetShift();
+      }
+
+      navLeft.addEventListener('click', () => moveCursor('left'));
+      navRight.addEventListener('click', () => moveCursor('right'));
+      navUp.addEventListener('click', () => moveCursor('up'));
+      navDown.addEventListener('click', () => moveCursor('down'));
+      navHome.addEventListener('click', () => moveCursor('home'));
+      navEnd.addEventListener('click', () => moveCursor('end'));
+
+      function loadLibrary(id,row){
+        useDocument(id,row.title,row.body,'\n',null,false,row.id,row.links??null,row.role??null);
+      }
+      function queueDeviceEdit(id,doc){
+        if(doc.role==='view')return;
+        const title=doc.name, body=doc.text, links=doc.links, meta=JSON.stringify(links);
+        if(title===doc.storedName && body===doc.storedText && meta===doc.storedLinks && !doc.writing && !doc.writeError) return;
+        doc.pendingWrites=(doc.pendingWrites||0)+1;
+        doc.writing=(doc.writing||Promise.resolve()).then(async()=>{
+          if(title===doc.storedName && body===doc.storedText && meta===doc.storedLinks) return;
+          const written=await deviceNotes.change(doc.library,row=>{
+            if(!row || row.role==='view' || row.title!==doc.storedName || row.body!==doc.storedText || JSON.stringify(row.links??null)!==doc.storedLinks)
+              throw Error('This device copy changed in another tab. Use Notebook → Keep active document on device to save a separate copy.');
+            return {...row,title,body,links,dirty:true,updated:Date.now()};
+          });
+          doc.storedLinks=meta;doc.storedName=title;doc.storedText=body;doc.savedName=title;doc.savedText=body;
+          doc.writeError=null;
+          window.dispatchEvent(new CustomEvent('notebook-edited',{detail:{linked:!!written.account}}));
+        }).catch(error=>{
+          if(!doc.writeError) alert(error.message);
+          doc.writeError=error.message;
+        }).finally(()=>{if(--doc.pendingWrites===0) doc.writing=null;});
+      }
+      window.editorLibrary={
+        snapshot(){const id=activeDocId, doc=documents[id];return {id,doc,title:doc.name,links:doc.links,body:editors[id].value};},
+        async create(title){
+          if(fileBusy) return false;
+          const id=activeDocId;
+          setFileBusy(true);
+          try {
+            if(!await canReplaceDocument(id,'Open')) return false;
+            const ref=crypto.randomUUID();
+            const note=await deviceNotes.change(ref,()=>({id:ref,title,body:'',account:null,rev:0,dirty:false,updated:Date.now()}));
+            loadLibrary(id,note);
+            studio.fresh(id);
+            return true;
+          } finally {setFileBusy(false);}
+        },
+        panes(){
+          return [1,2].sort((a,b)=>+panes[a].style.order- +panes[b].style.order).map((id,pos)=>({
+            id,name:documents[id].name,library:documents[id].library,active:id===activeDocId,
+            label:splitMode==='side'?(pos?'Right':'Left'):(pos?'Bottom':'Top'),split:isSplit
+          }));
+        },
+        async open(row,beside=false,target=null){
+          if(fileBusy) return false;
+          const other=[1,2].find(id=>documents[id]?.library===row.id);
+          const id=other || target || (beside ? 3-activeDocId : activeDocId);
+          setFileBusy(true);
+          try {
+            if(!other && !await canReplaceDocument(id,'Open')) return false;
+            if(!other){
+              const latest=await deviceNotes.get(row.id);
+              if(!latest) throw Error('This note was removed in another tab.');
+              loadLibrary(id,latest);
+            }
+            if(isSplit && target && other && target!==other)studio.exchange();
+            if(beside) isSplit=true;
+            studio?.opened(id,beside);
+            if(!isSplit) firstDocId=id;
+            renderView();setActivePane(id);persistView();
+            return true;
+          } finally {setFileBusy(false);}
+        },
+        focus(){getActiveEditor().focus();},
+        canRemove(ref){
+          return ![1,2].some(id=>{
+            const doc=documents[id];
+            return doc?.library===ref && (doc.pendingWrites || doc.writeError || doc.text!==doc.storedText || doc.name!==doc.storedName || JSON.stringify(doc.links)!==doc.storedLinks);
+          });
+        },
+        attach(snapshot,row){
+          if(documents[snapshot.id]!==snapshot.doc || snapshot.doc.text!==snapshot.body || snapshot.doc.name!==snapshot.title || snapshot.doc.links!==snapshot.links) return;
+          loadLibrary(snapshot.id,row);
+        },
+        refresh(row){
+          for(const id of [1,2]){
+            const doc=documents[id];
+            if(doc?.library===row.id && !doc.writing && !doc.writeError &&
+              ((doc.role??null)!==(row.role??null) || doc.text!==row.body || doc.name!==row.title || JSON.stringify(row.links??null)!==doc.storedLinks)) loadLibrary(id,row);
+          }
+        },
+        exportFile(){
+          const doc=documents[activeDocId];downloadDocument(editors[activeDocId].value.replace(/\n/g,doc.lineEnding),doc.name);
+        },
+        async flush(){await Promise.all([1,2].map(id=>documents[id]?.writing));},
+        remove(ref){
+          for(const id of [1,2]) if(documents[id]?.library===ref) useDocument(id,'new '+(nextNewNumber++)+'.txt','');
+        }
+      };
+      window.addEventListener('beforeunload',e=>{
+        if([1,2].some(id=>documents[id]?.pendingWrites || documents[id]?.writeError)) {e.preventDefault();e.returnValue='';}
+      });
+      window.addEventListener('beforeapprestart', event => {
+        if (fileBusy) return event.preventDefault();
+        for (const id of [1, 2]) {
+          updateDocumentText(id);
+          if(documents[id].library){
+            if(documents[id].pendingWrites || documents[id].writeError) event.preventDefault();
+            continue;
+          }
+          persistDocument(id);
+          const draft = readRecord(draftKey(id));
+          if (isDirty(documents[id]) &&
+              (draft?.text !== documents[id].text || draft?.name !== documents[id].name)) {
+            event.preventDefault();
+          }
+        }
+      });
+
+      window.addEventListener('DOMContentLoaded', initApp);
+    })();
+  </script>
+</body>
+</html>

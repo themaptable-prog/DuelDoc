@@ -31,9 +31,43 @@ export async function resumeNotebook() {
 export async function notebookRequest(msg,owner,k) {
   const {operation,values:v}=msg;
   const call=(path,method,value)=>api(path,method,value,owner);
+  async function share(action,values){
+    const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(values))));
+    const proof=btoa(String.fromCharCode(...hash)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    const signature=await seal(k,[owner,'share-action',action],proof);
+    return call('share/'+action,'POST',{...values,signature});
+  }
+  const keyFor=async r=>importCode(await open(k,[owner,'grant',r.id,r.epoch],r.box));
+  const part=(r,field)=>['shared',r.id,r.epoch,r.rev,field];
+  async function decrypt(r){
+    const key=await keyFor(r);
+    const read=f=>open(key,part(r,f),r[f]);
+    return {id:r.id,rev:r.rev,role:r.role,shared:true,updated:r.updated,title:await read('title'),body:await read('body'),
+      links:r.links?JSON.parse(await read('links')):null};
+  }
+  if(operation==='sharing'){
+    const {action,...payload}=v;
+    const result=await share(action,payload);
+    if(action==='revision')return decrypt(result);
+    return result;
+  }
   if(operation==='list') {
-    const rows=await call('notes');
-    return Promise.all(rows.map(async row=>({id:row.id,rev:row.rev,updated:row.updated,title:await open(k,[owner,row.id,row.rev,'title'],row.title)})));
+    const rows=await call('notes?shared=1');
+    return Promise.all(rows.map(async row=>{
+      const title=row.shared?await open(await keyFor(row),part(row,'title'),row.title):await open(k,[owner,row.id,row.rev,'title'],row.title);
+      return {id:row.id,rev:row.rev,updated:row.updated,title,...(row.shared?{shared:true,role:row.role}:{})};
+    }));
+  }
+  if(v?.shared){
+    if(operation==='get')return decrypt(await share('read',{id:v.id}));
+    if(operation==='delete')return share('delete',{id:v.id,base:v.base});
+    if(operation!=='put')throw Error('Unknown share action.');
+    const row=await share('read',{id:v.id});
+    if(row.rev!==v.base)throw Error('The note changed. Sync again to review both copies.');
+    const key=await keyFor(row);row.rev++;
+    const write=(f,value)=>seal(key,part(row,f),value);
+    return share('save',{id:v.id,base:v.base,epoch:row.epoch,title:await write('title',v.title),
+      body:await write('body',v.body),links:v.links?await write('links',JSON.stringify(v.links)):null});
   }
   if(!/^[a-f0-9-]{36}$/i.test(v?.id)) throw Error('Invalid note.');
   const path='notes/'+v.id;

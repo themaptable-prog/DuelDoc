@@ -1,6 +1,7 @@
+import {sharing} from './sharing.mjs';
 import {importCode,seal,open} from './public/keys.js';
 import {sendApproval,MailFailure} from './gmail.mjs';
-const release = '2026.12.29.3';
+const release = '2026.12.29.5';
 const cookieName = '__Host-dueldoc';
 const encoder = new TextEncoder();
 const emailPattern = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/;
@@ -279,6 +280,13 @@ async function api(req, env, url, mailer) {
   if (!session) fail(401,'Sign in again to access your notebook.');
   const account = session.account;
   if (req.headers.get('X-Notebook-Account') !== account) fail(401,'This browser changed accounts. Reopen the notebook.');
+  const share=(action,input)=>sharing(action,input,{db,me:account,now,device,fail,stmt,digest,random,wrappingKey,env,uuid,envelope,sessionLife});
+  if(method==='POST' && path.startsWith('/api/share/')){
+    const action=path.slice(11);
+    if(!/^[a-z]{3,12}$/.test(action)||action==='list')fail(404,'Unknown sharing action.');
+    const payload=await readJSON(req,action==='save'?500000:3000);
+    return json(await share(action,payload));
+  }
   if (path.startsWith('/api/email/')) return emailApi(path.slice(11),req,env,device,account,now);
   if (path.startsWith('/api/pair/')) return transferApi(path.slice(10),method,req,db,device,account,now);
   if (path === '/api/vault' && method === 'POST') {
@@ -290,6 +298,11 @@ async function api(req, env, url, mailer) {
   }
   if (path === '/api/notes' && method === 'GET') {
     const rows = await stmt(db,'SELECT id,rev,title,updated FROM notes WHERE account=? ORDER BY updated DESC,id',account).all();
+    if(url.searchParams.get('shared')==='1'){
+      const shared=await share('list',{});
+      const active=new Set(shared.map(n=>n.id));
+      return json([...rows.results.filter(n=>!active.has(n.id)),...shared.map(n=>({...n,shared:true}))]);
+    }
     return json(rows.results);
   }
   const id = path.slice('/api/notes/'.length);
@@ -308,7 +321,7 @@ async function api(req, env, url, mailer) {
     if (base===0) {
       result = await stmt(db,`INSERT OR IGNORE INTO notes(account,id,rev,title,body,updated,links) SELECT ?,?,1,?,?,?,?
         WHERE EXISTS (SELECT 1 FROM vaults WHERE account=?) AND
-        (SELECT count(*) FROM notes WHERE account=?) < 256`,account,id,title,body,now,links??null,account,account).run();
+        (SELECT count(*) FROM notes WHERE account=?) < 256 AND NOT EXISTS(SELECT 1 FROM share_rooms WHERE id=?)`,account,id,title,body,now,links??null,account,account,id).run();
     } else {
       result = await stmt(db,'UPDATE notes SET rev=rev+1,title=?,body=?,updated=?,links=? WHERE account=? AND id=? AND rev=? AND (links IS NULL OR ?=1)',title,body,now,links??null,account,id,base,links===undefined?0:1).run();
     }
@@ -351,6 +364,6 @@ export default {
   fetch: (req,env) => handle(req,env),
   async scheduled(_,env) {
     const now = Math.floor(Date.now()/1000);
-    await env.DB.batch(['sessions','requests','limits','device_transfers','email_access','login_progress'].map(t=>stmt(env.DB,'DELETE FROM '+t+' WHERE expires<=?',now)));
+    await env.DB.batch(['sessions','requests','limits','share_offers','share_reports','device_transfers','email_access','login_progress'].map(t=>stmt(env.DB,'DELETE FROM '+t+' WHERE expires<=?',now)));
   }
 };

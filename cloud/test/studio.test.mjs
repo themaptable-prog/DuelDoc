@@ -49,7 +49,7 @@ test('trusted setup saves a wrapped key before sending proof and never replaces 
   assert.ok(!JSON.stringify(records.get(account)).includes(first.code));
 });
 test('phone controls, shell and local modules are packaged together',async()=>{
-  const html=await source('index.html'),js=await source('studio.js');
+  const html=await source('cloud/editor/index.html.in'),js=await source('studio.js');
   new Script(js);
   const ids=Array.from(html.matchAll(/\bid="([^"]+)"/g),m=>m[1]);
   assert.equal(ids.length,new Set(ids).size);
@@ -59,11 +59,11 @@ test('phone controls, shell and local modules are packaged together',async()=>{
   for(const view of ['solo','fullscreen','replies','mark'])assert.ok(html.includes('data-do="'+view+'"'));
   assert.equal((html.match(/<textarea class="editor"/g)||[]).length,2);
   assert.doesNotMatch(js,/innerHTML|window\.open\(/);
-  assert.match(await source('sw.js'),/studio\.css/);
+  assert.match(await source('cloud/editor/sw.js.in'),/studio\.css/);
 });
 
 test('the split bar and Compare notes share controls with text alternatives',async()=>{
-  const html=await readFile(new URL('../../index.html',import.meta.url),'utf8');
+  const html=await readFile(new URL('../../cloud/editor/index.html.in',import.meta.url),'utf8');
   const bar=html.split('id="divider"')[1].split('</div>')[0];
   const options=html.split('id="pairOptions"')[1].split('</dialog>')[0];
   for(const command of ['flip','orientation','linked','lock','solo']){
@@ -94,7 +94,7 @@ test('divider adapts to text size, keyboard height and narrow displays without o
 });
 
 test('all divider actions have a menu equivalent in both layouts and the module ships offline',async()=>{
-  const html=await source('index.html');
+  const html=await source('cloud/editor/index.html.in');
   const bar=html.split('id="divider"')[1].split('</div>')[0];
   const menu=html.split('id="actions"')[1].split('</dialog>')[0];
   for(const [,k] of bar.matchAll(/data-do="([^"]+)"/g)){
@@ -103,6 +103,6 @@ test('all divider actions have a menu equivalent in both layouts and the module 
   assert.equal((html.match(/class="replyBanner"/g)||[]).length,2);
   assert.doesNotMatch(html,/id="(?:points|thread|peekLayer)"/);
   assert.match(html,/src="\.\/rail\.js"/);
-  assert.match(await source('sw.js'),/'rail\.js'/);
+  assert.match(await source('cloud/editor/sw.js.in'),/'rail\.js'/);
   assert.match(await source('cloud/prepare-editor.mjs'),/'rail\.js'/);
 });

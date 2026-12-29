@@ -4,7 +4,7 @@
 param([string]$SettingsFile = (Join-Path $PSScriptRoot 'cloud/wrangler.jsonc'),[switch]$Checked)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$false
-$version='2026.12.29.3'
+$version='2026.12.29.5'
 $name='dueldoc-notebook'
 $hostnameDD='notebook.themaptable.com'
 $script:phaseDD='Cloudflare preflight'
@@ -104,7 +104,7 @@ try {
     $script:phaseDD='preparing the isolated Worker deployment'
     [void][IO.Directory]::CreateDirectory($work)
     # Only ship reviewed application assets. Never upload additional local files.
-    foreach($item in @('worker.mjs','gmail.mjs','migrations','public','prepare-editor.mjs')) {
+    foreach($item in @('worker.mjs','sharing.mjs','gmail.mjs','migrations','public','prepare-editor.mjs')) {
         Copy-Item -LiteralPath $item -Destination $work -Recurse
     }
     & node prepare-editor.mjs
@@ -161,7 +161,8 @@ try {
             $worker=Invoke-WebRequest -Uri "$site/sw.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
             $js=Invoke-WebRequest -Uri "$site/studio.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
             $divider=Invoke-WebRequest -Uri "$site/rail.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
-            if ((Get-DDContent $divider) -like '*function attachDivider*' -and (Get-DDContent $page) -like "*Dual Doc v$version*" -and (Get-DDContent $worker) -like "*$version*" -and (Get-DDContent $js) -like '*function mountStudio*') {
+            $sharing=Invoke-WebRequest -Uri "$site/sharing-ui.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
+            if ((Get-DDContent $sharing) -like '*function attachSharing*' -and (Get-DDContent $divider) -like '*function attachDivider*' -and (Get-DDContent $page) -like "*Dual Doc v$version*" -and (Get-DDContent $worker) -like "*$version*" -and (Get-DDContent $js) -like '*function mountStudio*') {
                 Write-Host "Verified $site/   v$version   Editor, Worker and offline release agree. Email unlock is configured." -ForegroundColor Green
                 return
             }

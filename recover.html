@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="./favicon.ico">
+  <title>Recover device notes · Dual Doc</title>
+  <style>
+    *{box-sizing:border-box}
+    body{background:#16171d;color:#eeeef5;font:16px/1.5 system-ui;margin:0}
+    main{width:min(100%,620px);padding:clamp(20px,6vw,42px);margin:4vh auto}
+    header,li{display:flex;align-items:center;gap:12px}
+    img,button{border-radius:12px}
+    h1{font-size:1.65rem;line-height:1.2;margin:28px 0 12px;letter-spacing:-.025em}
+    p,small{color:#b7b8c8}small{display:block}
+    button{font:inherit;min-height:44px;padding:8px 14px;color:#181920;background:#beabff;cursor:pointer;border:0;flex:none}
+    ul{padding:0;list-style:none}li{border-top:1px solid #34353f;padding:14px 0;justify-content:space-between;overflow-wrap:anywhere}
+    li button{background:#2c2a3a;color:#d4c5ff}
+    footer{margin-top:32px}a{color:#beabff;text-underline-offset:4px}
+  </style>
+  <script src="./recover.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><img alt="" src="./icon-192.png" width="38" height="38"><strong>Dual Doc</strong></header>
+    <h1>Recover notes from GitHub Pages</h1>
+    <p>Use the same Chrome profile and device you wrote on. Check for drafts, device-only notes and changes waiting to sync. Your originals stay in this browser.</p>
+    <p>Each download is a plain text file. Keep it private. Reply links and formatting settings are omitted.</p>
+    <button id="check">Find local notes</button>
+    <p id="status" role="status"></p>
+    <ul id="notes"></ul>
+    <footer><a href="https://notebook.themaptable.com/">Open Dual Doc</a>
+    <p>Choose <strong>Notebook → Open a file</strong> for each download, then <strong>Keep active document</strong>. Sign in to see notes already synced.</p></footer>
+  </main>
+</body>
+</html>

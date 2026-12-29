@@ -115,7 +115,7 @@ function mountStudio(core){
     mode=core.split?'split':'edge';
     document.body.dataset.view=mode;
     document.body.classList.toggle('side',core.side);
-    for(const id of [1,2])editors[id].readOnly=id===ref&&protectedRef;
+    for(const id of [1,2])editors[id].readOnly=documents[id].role==='view'||id===ref&&protectedRef;
     splitControls();refreshAccess();theme();renderLinks();activeChanged();save();
     requestAnimationFrame(restoreRanges);
   }
@@ -168,7 +168,7 @@ function mountStudio(core){
     if(menu.open){menu.close();return}
     if(core.busy)return;
     rememberActive();
-    $('docName').value=name(core.active);
+    $('docName').value=name(core.active);$('docName').readOnly=documents[core.active].role==='view';
     const value=text(core.active);
     $('stats').textContent=(value.match(/\S+/g)||[]).length+' words · '+value.length+' characters'+(active().readOnly?' · Read only':'');
     $('saveState').textContent=documents[core.active].writeError||(
@@ -226,6 +226,7 @@ function mountStudio(core){
   function apply(sourceNote,replyNote){
     const changed=(v,id)=>v&&(v.body!==text(id)||JSON.stringify(v.links)!==JSON.stringify(links(id)));
     const a=changed(sourceNote,ref),b=changed(replyNote,reply());
+    if(a&&documents[ref].role==='view'||b&&documents[reply()].role==='view')return toast('View only · Make a private copy to edit links');
     const group=a&&b?[histories[ref],histories[reply()]]:null;
     writing=true;
     try{
@@ -382,6 +383,7 @@ function mountStudio(core){
     if(core.busy)return;
     rememberActive();
     const one=validRange(1),two=validRange(2);
+    if((one||two)&&[1,2].some(id=>documents[id].role==='view'))return toast('Make a private copy of the view-only note before linking.');
     if(!one&&!two){
       if(!enabled)return toggleReplies();
       return toast('Select a passage in the message first');
@@ -432,6 +434,7 @@ function mountStudio(core){
   }
   function unlink(m){
     if(core.busy)return;
+    if([1,2].some(id=>documents[id].role==='view'))return toast('View only');
     const next=B.unpair(src(),dest(),body(),m.id);
     const left={body:text(ref),links:B.detach(src(),m.id)};
     current=null;reconnectId=null;
@@ -440,6 +443,7 @@ function mountStudio(core){
   }
   function movePair(m,to){
     if(!m||core.busy)return;
+    if([1,2].some(id=>documents[id].role==='view'))return toast('View only');
     if(protectedRef)return toast('Unlock the reference to move a passage');
     const left=B.move(src(),text(ref),m.id,to);
     if(left.links===src())return;
@@ -566,6 +570,7 @@ function mountStudio(core){
       }
       t.beforeRange=[t.selectionStart,t.selectionEnd,t.selectionDirection,e.inputType];
     };
+    t.readOnly=documents[reply()].role==='view';
     t.oninput=()=>writeField(t,m);
     return t;
   }
@@ -716,6 +721,7 @@ function mountStudio(core){
     button?.closest('dialog')?.close();
     if(k==='close')return;
     if(k==='menu')return showMenu();
+    if(k==='quick')return window.openDocumentPicker();
     if(k==='fullscreen')return rail.fullscreen();
     if(k==='replies')return toggleReplies();
     if(['copyFirst','copySecond','copyBoth','insert','replace','clear'].includes(k))return selectionCommand(k);
@@ -845,5 +851,5 @@ function mountStudio(core){
   });
   theme();
   if(saved.mode==='thread')core.configure(reply(),ref,true);
-  return {draw,opened,replaced,activeChanged,changed,setScheme,scroller,fresh,follow};
+  return {draw,opened,replaced,activeChanged,changed,setScheme,scroller,fresh,follow,exchange(){flipped=!flipped}};
 }
