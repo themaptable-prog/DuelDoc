@@ -4,7 +4,7 @@
 param([string]$SettingsFile = (Join-Path $PSScriptRoot 'cloud/wrangler.jsonc'),[switch]$Checked)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$false
-$version='2026.12.29.2'
+$version='2026.12.29.3'
 $name='dueldoc-notebook'
 $hostnameDD='notebook.themaptable.com'
 $script:phaseDD='Cloudflare preflight'
@@ -160,7 +160,8 @@ try {
             $page=Invoke-WebRequest -Uri "$site/?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
             $worker=Invoke-WebRequest -Uri "$site/sw.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
             $js=Invoke-WebRequest -Uri "$site/studio.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
-            if ((Get-DDContent $page) -like "*Dual Doc v$version*" -and (Get-DDContent $worker) -like "*$version*" -and (Get-DDContent $js) -like '*function mountStudio*') {
+            $divider=Invoke-WebRequest -Uri "$site/rail.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
+            if ((Get-DDContent $divider) -like '*function attachDivider*' -and (Get-DDContent $page) -like "*Dual Doc v$version*" -and (Get-DDContent $worker) -like "*$version*" -and (Get-DDContent $js) -like '*function mountStudio*') {
                 Write-Host "Verified $site/   v$version   Editor, Worker and offline release agree. Email unlock is configured." -ForegroundColor Green
                 return
             }

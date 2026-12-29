@@ -90,6 +90,6 @@ test('inline linking uses the menu and divider with no reply dialogs or colour c
   const html=await load('index.html');
   assert.doesNotMatch(html,/id="(markSelection|markOptions|response|answerText)"/);
   assert.match(html,/data-do="mark" id="linkPassage"/);
-  assert.match(html,/data-do="mark".*Link reply<\/button>/);
+  assert.match(html,/data-do="mark".*Link reply<\/span><\/button>/);
   assert.doesNotMatch(await load('studio.css'),/data-kind=/);
 });

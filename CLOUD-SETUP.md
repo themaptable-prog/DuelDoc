@@ -6,9 +6,9 @@ If a browser still opens your notes, keep its data intact. Save important drafts
 
 If email unlock is already enabled, no setup is needed. Otherwise, after updating, open the same notebook in that browser. Choose **Notebook → Account & devices → Enable email unlock** once. If the key only exists on paper or in your password manager, sign in and choose **Use my recovery key** first. Early browsers with non-exportable keys require the original recovery key to enrol. If those browsers can still read the notes, export copies while possible. A pre-upgrade notebook without a usable key cannot be recovered by email.
 
-## Publish v2026.12.29.2 from the existing Windows checkout
+## Publish v2026.12.29.3 from the existing Windows checkout
 
-This GitHub ZIP contains the editor for both addresses. A push updates GitHub Pages. The branded address serves its own assets through the Worker and needs a deployment. Upgrading from v2026.12.29.1 uses the same database, encryption keys and email settings. There are no new database migrations in this release.
+This GitHub ZIP contains the editor for both addresses. A push updates GitHub Pages. The branded address serves its own assets through the Worker and needs a deployment. Upgrading from v2026.12.29.2 uses the same database, encryption keys and email settings. There are no new database migrations in this release.
 
 1. Save outstanding local changes first. Extract the ZIP over your existing DuelDoc checkout, keeping your private `cloud/wrangler.jsonc`. The archive has no private configuration or Git history.
 2. Review the included publisher and run these commands with PowerShell 7.2 or later and Node.js 24 or later.
@@ -20,23 +20,25 @@ Unblock-File -LiteralPath .\Publish-Notebook.ps1
 ```
 
 3. The publisher runs local tests, verifies the existing Cloudflare account and D1 database, and checks the pending migration list. Use **LOGIN** if Wrangler needs browser sign-in. Pick the account owning the existing notebook. **CONFIG** is offered only when the private configuration is missing. Never commit that file.
-4. Verify the domain, version and dry run. From v2026.12.29.1 expect no pending migrations. **DEPLOY** publishes the Worker and editor. For an older installation, review pending migrations separately before deploying. Keep the original notebook wrapping secret. Check [the version endpoint](https://notebook.themaptable.com/api/version) for `2026.12.29.2`.
+4. Verify the domain, version and dry run. From v2026.12.29.2 expect no pending migrations. **DEPLOY** publishes the Worker and editor. For an older installation, review pending migrations separately before deploying. Keep the original notebook wrapping secret. Check [the version endpoint](https://notebook.themaptable.com/api/version) for `2026.12.29.3`.
 5. Verify a saved note in [the branded editor](https://notebook.themaptable.com/). Commit the public changes and push through LayAider for GitHub Pages. For an installed copy, open **Appearance and app settings → Check for updates** and restart once it offers the new version. Keep site data intact.
 
 ## Editor shortcuts
 
-Open the movable menu and select **Edge** for one full page, **Split** for two resizable documents, or **Thread** for marked passages and their replies. Tap the side tab in Edge to preview the other note. Pull it inward for Split. Move it to the other edge from the menu. Use **Reply to a message** to start a pair of device notes. Use **Compare notes** for existing documents. **Appearance and app settings** contains themes, fonts, offline updates and the movable menu switch. The bottom handle restores hidden controls. Styling inserts plain-text Markdown and offers a preview.
+A new note fills the writing area. Tap the edge tab to show the second note, or pull it inward to choose how much to reveal. Tap the grip to make the panes equal. Use the chevron for **Full document** or drag the divider to either edge. The surviving note becomes active. The four-corner **Full screen** button controls browser chrome independently on supported devices. **Hide controls** leaves a small handle at the bottom to restore them.
 
-Open **Notebook** to find a device copy, choose what to sync or sign in. Use the branded site for the integrated account panel. Chrome stores the Pages editor and the branded editor separately. Keep a copy of any drafts on the old site.
+Open the movable menu or the divider’s **…** button for the same tools. Tap outside to return to the text. Choose **Notebook** for device copies, sync and sign-in. Use the branded site for the integrated account panel. Chrome stores the Pages and branded editors separately. Keep a copy of drafts on the old site.
+
+Use **Compare notes** to choose existing notes or **Start a new message and reply** to make a pair. **Appearance and app settings** contains themes, fonts, offline updates and the movable menu switch. Styling inserts plain-text Markdown and offers a preview.
 
 ### Linked replies
 
-- Open the message and its reply note together. Select a passage in the message, then choose **Link reply** in the menu or use the reply icon on the divider. Ctrl or Command + Enter does the same. Edge opens Split for direct editing.
-- Tap any highlighted passage to put the cursor in its reply. You can also select text already in the reply note and use **Link reply** again. The selected text becomes the active passage’s answer. A displaced answer stays below the linked sections.
-- Drag a passage by its dots to reorder it with its reply. The menu also provides **Move earlier** and **Move later**. Unlock a protected reference before moving a passage. Linked answers appear in message order, ahead of unrelated writing. The dashed break separates free text.
-- Tap the chain beside a reply to unlink. The passage stays in the original note and its answer moves to free text. **Undo** reverses a paired change in both open notes. Undo intervening edits first.
-- The current palette supplies one soft highlight. Previously coloured categories still load. A dotted underline indicates an edit to the source. If a passage disappears, use **Thread → Relink**, then select replacement text in the message and press **Link reply**.
-- Split’s copy-reply control copies the full ordered reply including free text. Thread’s **Copy reply** includes only linked replies. Plain-text files contain no link metadata. Keep notes on device to save links, then sync both notes separately to reopen them as a pair elsewhere. Linking alone never uploads the other document.
+- Choose **Replies** to protect the reference and show instructions above both notes. You can dismiss each hint independently. Turn Replies off to see the plain notes. Existing links remain available when you turn it back on.
+- Select one passage in each note, in either order, then choose **Link reply** once. Ctrl or Command + Enter does the same. With only a message selected, the editor opens an empty answer or goes to its existing answer. Tap a highlighted passage to jump to the corresponding answer.
+- To assign existing text to the current passage, select the answer text and choose **Link reply**. Displaced text stays below the linked sections. Drag the dotted handle on an unlocked passage to move it with its reply. The menu also offers **Move earlier** and **Move later**. The dashed break separates free text.
+- The chain beside an answer unlinks it and keeps its text. **Undo** reverses a paired change in both open notes. Undo intervening edits first. If you delete the source, choose **Relink** below the replies, select a replacement passage and press **Link reply**.
+- The menu lets you copy a selection from either note or both together. You can insert the other selection at the active caret, replace the active selection or clear the highlights. Highlights are temporary. Only linked passages are saved with the notes.
+- **Copy reply** includes free text after the replies. Plain-text exports contain no link metadata. Save both notes on the device to retain links and sync both separately to reopen them as a pair elsewhere. Linking alone never uploads the other document.
 
 ## Connection and cache recovery
 
@@ -83,7 +85,7 @@ The original two-pane editor runs on both hosts. Each address has its own device
 
 ### Split controls
 
-Use the layout icon for stacked or side-by-side notes. The arrows exchange positions while preserving the reference, its lock and the reply. The chain toggles scrolling together by percentage through each document. Drag the centre grip to resize, or tap it for a 50/50 split. The arrow keys adjust size and Enter or Space resets it. Use **Expand active note** to return to one note. Small screens move secondary controls into **Menu → Compare notes**. Use **Swap roles** there only when you want to change which note is the reference.
+The first split is side by side. The layout icon switches to stacked notes and back. The editor remembers the size for each orientation. Arrow keys resize a focused divider, Enter or Space equalises it and Home or End collapses a pane. The arrows exchange positions while preserving the reference and reply. Use **Compare notes → Swap roles** to change the reference. The chain scrolls both notes by document progress. Turn on **Follow passages** in Replies to align linked blocks when scrolling. On shorter dividers the remaining actions are in **…**.
 
 ## Copies and privacy
 

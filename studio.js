@@ -8,28 +8,36 @@ function mountStudio(core){
   try{saved=JSON.parse(localStorage.getItem(store))||{}}catch{}
   const valid=(v,values,d)=>values.includes(v)?v:d;
   const system=matchMedia('(prefers-color-scheme: dark)');
-  let mode=valid(saved.mode,['edge','split','thread'],core.split?'split':'edge');
-  let ref=valid(saved.ref,[1,2],core.split?core.first:3-core.active);
-  let edgeSide=saved.edgeSide==='left'?'left':'right';
+  let mode=core.split?'split':'edge';
+  let ref=valid(saved.ref,[1,2],core.first);
   let flipped=saved.flipped===true;
-  let protectedRef=saved.protectedRef===true,ratio=Math.max(15,Math.min(85,Number(saved.ratio)||43));
+  if(saved.mode==='edge'&&saved.edgeSide&&!core.split){
+    if(!saved.protectedRef&&!documents[ref].links?.marks?.length)ref=core.active;
+    const preferred=saved.edgeSide==='left'?3-core.active:core.active;
+    flipped=preferred!==ref;
+  }
+  const normal=v=>Number.isFinite(v)&&v>0&&v<100?v:50;
+  const ratios=[normal(saved.ratios?.[0]??saved.ratio),normal(saved.ratios?.[1]??saved.ratio)];
+  let enabled=saved.enabled??(saved.mode==='thread'||!!documents[ref].links?.marks?.length);
+  let protectedRef=saved.protectedRef??enabled,followLinks=!!saved.followLinks;
+  let dismissed=saved.dismissed||{};
   let scheme=valid(saved.scheme,['dark','light','auto'],core.dark?'dark':'light');
   let palette=valid(saved.palette,['iris','mint','ember','slate'],'iris');
   let typeface=valid(saved.typeface,['mono','serif','sans'],'sans');
-  let zen=false,pad=false,quiet=false,toastTimer,waiting=false;
+  let zen=false,pad=false,toastTimer,waiting=false;
   const reply=()=>3-ref;
   const name=id=>documents[id].name;
   const active=()=>editors[core.active];
   const text=id=>editors[id].value;
   const modal=id=>{if(!$(id).open)$(id).showModal()};
-  const dock=$('dock'), menu=$('actions'), thread=$('thread'), rows=$('points');
+  const dock=$('dock'), menu=$('actions');
   const focus=id=>editors[id].focus({preventScroll:true});
   const toast=msg=>{
     $('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);
     toastTimer=setTimeout(()=>$('toast').hidden=true,2900);
   };
   function save(){
-    try{localStorage.setItem(store,JSON.stringify({mode,edgeSide,ref,flipped,protectedRef,ratio,scheme,palette,typeface}))}catch{}
+    try{localStorage.setItem(store,JSON.stringify({ref,flipped,protectedRef,ratios,enabled,followLinks,dismissed,scheme,palette,typeface}))}catch{}
   }
   function theme(){
     core.dark=scheme==='auto'?system.matches:scheme==='dark';
@@ -48,119 +56,134 @@ function mountStudio(core){
   $('typeface').onchange=e=>{typeface=e.target.value;theme();save()};
   $('wrapLines').onchange=()=>$('btnWrap').click();
   system.addEventListener('change',()=>{if(scheme==='auto'){theme();core.renderView()}});
+  const first=()=>flipped?reply():ref;
+  const sideIndex=()=>core.side?0:1;
+  function configure(split,id=core.active,ratio){
+    if(Number.isFinite(ratio))ratios[sideIndex()]=ratio;
+    mode=split?'split':'edge';zen=false;
+    core.configure(id,split?ref:id,split);
+    core.alignScroll(id);save();
+  }
+  function setRatio(v){
+    ratios[sideIndex()]=Math.min(99,Math.max(1,v));
+    rail.layout();core.alignScroll(core.active);save();
+  }
   function refreshAccess(){
-    const split=mode==='split',inThread=mode==='thread';
-    const floating=$('showFloat').checked&&!split&&!inThread&&!zen;
-    dock.hidden=!floating;$('edgeTab').hidden=mode!=='edge'||zen;
-    $('edgeTab').dataset.side=edgeSide;
-    $('edgeSide').textContent=edgeSide==='left'?'Move tab to right edge':'Move tab to left edge';
-    showSelection();
-    $('restoreMenu').hidden=!zen&&(floating||split||inThread);
+    dock.hidden=!$('showFloat').checked||core.split||zen;
+    $('edgeTab').hidden=core.split||zen;
+    $('restoreMenu').hidden=!zen&&(!dock.hidden||core.split);
     $('restoreMenu').setAttribute('aria-label',zen?'Restore controls':'Menu');
     document.body.classList.toggle('zen',zen);
-    document.body.classList.toggle('show-pad',pad&&!zen&&!inThread);
-    $('divider').hidden=!split;
-    thread.hidden=!inThread;
-    $('workspace').hidden=inThread;
+    document.body.classList.toggle('show-pad',pad&&!zen);
+    document.body.classList.toggle('replyOn',enabled);
+    $('divider').hidden=!core.split;
+    $('edgeSide').hidden=core.split;
+    $('edgeSide').querySelector('span').textContent=core.side?'Move tab to other side':'Move tab to other end';
+    for(const k of ['next','syncPoints'])action(k,menu).hidden=!enabled;
+    for(const id of [1,2]){
+      const banner=core.panes[id].querySelector('.replyBanner');
+      banner.hidden=!enabled||zen||dismissed[id];
+      banner.querySelector('span').textContent=id===ref?
+        (protectedRef?'Read only · ':'Message · ')+'Select text, then Link reply':
+        'Select a reply or type in its box';
+    }
+    for(const [k,on] of [['replies',enabled],['syncPoints',followLinks],['lock',protectedRef]]){
+      for(const b of document.querySelectorAll('[data-do="'+k+'"]'))b.setAttribute('aria-pressed',String(on));
+    }
+    rail.layout();showSelection();
     window.dispatchEvent(new Event('dueldoc-layout'));
   }
   function splitControls(){
-    const first=flipped?reply():ref;
-    if(mode==='split'){
-      core.panes[first].style.order='0';
-      core.panes[3-first].style.order='2';
-    }
-    const layout=core.side?'Stack vertically':'Place side by side';
-    const scroll=core.linked?'Scroll independently':'Scroll together';
-    const swap=core.side?'Swap left and right':'Swap top and bottom';
-    for(const [command,title,icon] of [
+    const order=first();
+    core.panes[order].style.order='0';core.panes[3-order].style.order='2';
+    const layout=core.side?'Stack notes':'Side by side';
+    for(const [k,title,icon] of [
       ['orientation',layout,core.side?'rows-2':'columns-2'],
-      ['linked',scroll,core.linked?'link-2':'unlink'],
-      ['flip',swap,'arrow-left-right']
+      ['linked',core.linked?'Scroll separately':'Scroll together',core.linked?'link-2':'unlink'],
+      ['flip',core.side?'Swap sides':'Swap positions','arrow-left-right'],
+      ['lock',protectedRef?'Unlock reference':'Lock reference',protectedRef?'lock':'lock-open']
     ]){
-      for(const b of document.querySelectorAll('[data-do="'+command+'"]')){
-        const label=b.querySelector('span');
-        if(label)label.textContent=title;
-        b.title=title;
-        b.setAttribute('aria-label',command==='linked'?'Scroll together':title);
-        if(command==='linked')b.setAttribute('aria-pressed',String(core.linked));
+      for(const b of document.querySelectorAll('[data-do="'+k+'"]')){
+        const label=b.querySelector('span');if(label)label.textContent=title;
+        b.title=title;b.setAttribute('aria-label',title);
+        if(k==='linked')b.setAttribute('aria-pressed',String(core.linked));
         b.querySelector('use').setAttribute('href','#i-'+icon);
       }
     }
   }
   function draw(){
-    if(mode==='edge'&&core.split)mode='split';
-    if(mode==='split'&&!core.split)mode='edge';
-    if(mode==='split')ref=core.first;
+    mode=core.split?'split':'edge';
     document.body.dataset.view=mode;
     document.body.classList.toggle('side',core.side);
     for(const id of [1,2])editors[id].readOnly=id===ref&&protectedRef;
-    $('grip').setAttribute('aria-orientation',core.side?'vertical':'horizontal');
-    for(const b of document.querySelectorAll('[data-do="lock"]')){
-      b.setAttribute('aria-pressed',protectedRef);
-      b.querySelector('use').setAttribute('href',protectedRef?'#i-lock':'#i-lock-open');
-      b.title=protectedRef?'Unlock reference':'Lock reference';b.setAttribute('aria-label',b.title);
-    }
-    splitControls();setRatio(ratio);refreshAccess();theme();
-    renderLinks();
-    activeChanged();save();
-  }
-  function setRatio(v){
-    ratio=Math.round(Math.min(85,Math.max(15,v)));
-    $('workspace').style.setProperty('--share',String(ratio/100));
-    $('grip').setAttribute('aria-valuenow',ratio);
+    splitControls();refreshAccess();theme();renderLinks();activeChanged();save();
+    requestAnimationFrame(restoreRanges);
   }
   function activeChanged(){
-    showSelection();
+    rail.layout();showSelection();
     $('btnIndent').disabled=$('btnOutdent').disabled=active().readOnly;
     for(const id of [1,2])$('paneBadge'+id).textContent=editors[id].readOnly?'Protected':id===core.active?'Active':'';
   }
   function change(next,id=core.active){
     if(core.busy)return;
-    closePeek();zen=false;pad=false;
-    const from=mode;
-    if(from==='edge'&&['thread','split'].includes(next)&&!text(ref)&&text(reply())){ref=reply();id=reply()}
-    mode=next;
-    if(next==='thread'){
-      if(!B.marks(links(ref)).length&&B.marks(links(reply())).length){ref=reply();protectedRef=false}
-      id=reply();
-    }
-    const dual=mode==='split';
-    core.configure(id,dual?ref:id,dual);
-    save();
+    pad=false;
+    configure(next==='split',id);
+  }
+  function fresh(id){
+    enabled=protectedRef=false;ref=id;flipped=false;pad=false;dismissed={};configure(false,id);
   }
   function opened(id,beside){
-    if(beside){mode='split';ref=core.first;protectedRef=false}
-    if(mode==='thread')mode='edge';
+    if(beside){
+      const primary=3-id;
+      ref=marks(id).length&&!marks(primary).length?id:primary;
+      flipped=primary!==ref;protectedRef=false;
+      if(marks(ref).some(m=>answers(3-ref).some(a=>a.id===m.id))){
+        enabled=true;protectedRef=true;
+      }
+    }
     zen=false;
   }
-  function replaced(id){
-    if(id===ref&&mode!=='thread')protectedRef=false;
-    current=null;reconnectId=null;cut=null;
+  function replaced(id,refreshing){
+    if(refreshing){
+      forget(id);draw();return;
+    }
+    if(id===ref)protectedRef=false;
+    current=null;reconnectId=null;cut=null;forget(id);
+    if(all().some(m=>answers(reply()).some(a=>a.id===m.id))){
+      enabled=true;protectedRef=true;
+    }
     draw();
   }
+  function toggleReplies(){
+    if(enabled){
+      enabled=false;protectedRef=false;followLinks=false;reconnectId=null;
+      core.renderView();core.setActivePane(core.active);return;
+    }
+    const choose=marks(ref).length?ref:marks(reply()).length?reply():!text(ref)&&text(reply())?reply():ref;
+    if(choose!==ref){ref=choose;flipped=!flipped}
+    enabled=true;protectedRef=true;dismissed={};pad=false;
+    configure(true,core.active);
+  }
   function showMenu(){
-    closePeek();if(core.busy)return;
+    if(menu.open){menu.close();return}
+    if(core.busy)return;
+    rememberActive();
     $('docName').value=name(core.active);
     const value=text(core.active);
-    $('stats').textContent=(value.match(/\S+/g)||[]).length+' words · '+value.length+' characters'+(active().readOnly?' · Protected':'');
+    $('stats').textContent=(value.match(/\S+/g)||[]).length+' words · '+value.length+' characters'+(active().readOnly?' · Read only':'');
     $('saveState').textContent=documents[core.active].writeError||(
-      documents[core.active].library?'Device note · Manage syncing in Notebook':'Local draft · Use Notebook to keep a device note');
+      documents[core.active].library?'Device note · Manage sync in Notebook':'Local draft · Keep a copy in Notebook');
     const index=all().findIndex(m=>m.id===current);
-    $('movePassage').hidden=index<0||all().length<2||protectedRef;
+    $('movePassage').hidden=!enabled||index<0||all().length<2||protectedRef;
     action('earlier',menu).disabled=index<1;
     action('later',menu).disabled=index<0||index===all().length-1;
-    $('modeHint').textContent={
-      edge:'Tap the edge tab to peek or pull it inward for Split.',
-      split:all().length?'Tap a passage to reply, drag its dots to move it or tap the chain beside an answer to unlink.':'Select text and choose Link reply. Drag the grip to resize or tap it for equal sizes.',
-      thread:'Select passages in Edge or Split. Copy reply includes only linked answers.',
-    }[mode];
-    for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.do===mode);
+    $('modeHint').textContent=enabled?'Select one or both passages and choose Link reply. Tap a chain to unlink.':
+      core.split?'Tap the grip for equal sizes. Drag to either edge for one document.':'Tap or pull the edge tab to reveal the other document.';
     for(const id of ['btnUndo','btnRedo'])action(id,menu).disabled=$(id).disabled;
     action('switch',menu).querySelector('span').textContent='Switch to '+name(3-core.active);
     action('pad',menu).setAttribute('aria-pressed',String(pad));
     action('settings',menu).classList.toggle('updated',$('btnOptions').classList.contains('update-ready'));
-    modal('actions');menu.querySelector('.menucontent').scrollTop=0;
+    selectionTools();menu.show();rail.position();menu.querySelector('.menucontent').scrollTop=0;
   }
   $('docName').onchange=()=>{
     const v=$('docName').value.trim();
@@ -173,57 +196,7 @@ function mountStudio(core){
     splitControls();
     modal('pairOptions');
   }
-  function peek(){
-    if(!$('peekLayer').hidden)return closePeek();
-    const other=3-core.active;
-    $('peekText').textContent=text(other)||'The other document is empty. Open the notebook to choose a note.';
-    $('peekLayer').hidden=false;dock.classList.add('peeking');
-    $('peekText').scrollTop=editors[other].scrollTop;
-    action('peek',$('peekLayer')).querySelector('span').textContent='Back';
-  }
-  function closePeek(){
-    if(!$('peekLayer').hidden)editors[3-core.active].scrollTop=$('peekText').scrollTop;
-    $('peekLayer').hidden=true;showSelection();dock.classList.remove('peeking');$('peekText').textContent='';
-  }
-  const tab=$('edgeTab');
-  let dragged=false;
-  tab.onpointerdown=e=>{
-    if(!e.isPrimary)return;
-    dragged=false;tab.setPointerCapture(e.pointerId);
-    const distance=f=>(f.clientX-e.clientX)*(edgeSide==='left'?1:-1);
-    tab.onpointermove=f=>{tab.style.transform='translateX('+Math.max(0,Math.min(distance(f),54))*(edgeSide==='left'?1:-1)+'px)'};
-    tab.onpointerup=tab.onpointercancel=f=>{
-      tab.onpointermove=tab.onpointerup=tab.onpointercancel=null;
-      tab.style.transform='';
-      dragged=f.type==='pointerup'&&distance(f)>35;
-      if(dragged)change('split');
-    };
-  };
-  tab.onclick=e=>{if(!dragged||!e.detail)peek()};
-  function equalize(){setRatio(50);core.alignScroll(core.active);save()}
-  const grip=$('grip');
-  grip.onpointerdown=e=>{
-    e.preventDefault();grip.setPointerCapture(e.pointerId);
-    const r=$('workspace').getBoundingClientRect(),side=core.side;
-    const span=side?r.width-grip.parentElement.offsetWidth:r.height-grip.parentElement.offsetHeight;
-    const start=side?e.clientX:e.clientY,was=ratio;
-    let moved=false;
-    grip.onpointermove=f=>{
-      const delta=(side?f.clientX:f.clientY)-start;
-      if(Math.abs(delta)>4)moved=true;
-      if(moved)setRatio(was+delta*100/Math.max(1,span));
-    };
-    grip.onpointerup=grip.onpointercancel=f=>{
-      grip.onpointerup=grip.onpointercancel=grip.onpointermove=null;save();
-      if(moved)core.alignScroll(core.active);
-      if(!moved&&f.type==='pointerup')equalize();
-    };
-  };
-  grip.onkeydown=e=>{
-    if(e.key==='Enter'||e.key===' '){e.preventDefault();equalize()}
-    if(e.key.startsWith('Arrow')){e.preventDefault();setRatio(ratio+(['ArrowDown','ArrowRight'].includes(e.key)?5:-5));core.alignScroll(core.active);save()}
-  };
-  // Split and Thread present the same plain reply document as editable sections.
+  // Reply tools present the same plain reply document as editable sections.
   // Only the normal editor buffers ever reach the history and storage layers.
   const B=ReplyBlocks,links=id=>documents[id].links;
   const marks=id=>B.live(links(id)),answers=id=>B.replies(links(id));
@@ -233,8 +206,8 @@ function mountStudio(core){
   const element=(tag,label='')=>{const e=document.createElement(tag);e.textContent=label;return e};
   let current=null,writing=false,cut=null,lastArea=null,reconnectId=null;
   const layers={},handles={},sheets={};
-  const container=()=>mode==='thread'?rows:sheets[reply()];
-  const visibleSheet=id=>id===reply()&&all().length>0&&mode!=='thread'&&!pad;
+  const container=()=>sheets[reply()];
+  const visibleSheet=id=>id===reply()&&enabled&&(all().length>0||B.marks(src()).some(m=>m.missing))&&!pad;
   const scroller=id=>visibleSheet(id)?sheets[id]:editors[id];
   const fields=()=>Array.from(container().querySelectorAll('textarea'));
   const getField=id=>fields().find(t=>t.dataset.block===id);
@@ -259,7 +232,7 @@ function mountStudio(core){
       if(a)commit(ref,sourceNote.links,sourceNote.body,group);
       if(b)commit(reply(),replyNote.links,replyNote.body,group);
     }finally{writing=false}
-    renderLinks();core.setActivePane(core.active);
+    renderLinks();core.setActivePane(core.active);restoreRanges();
   }
   window.addEventListener('dueldoc-undo-order',()=>toast('Undo the newer edit in the other note first.'));
   function source(id){
@@ -297,28 +270,164 @@ function mountStudio(core){
     const m=list.slice(n).concat(list.slice(0,n)).find(m=>!getField(m.id)?.value.trim());
     if(m)respond(m);else toast(list.length?'All passages answered':'Select text in a note and choose Link reply');
   }
+  // Retain separate ranges even though only one textarea can own native selection.
+  const selected={},mirrors=new WeakMap(),caret={};
+  function target(id,key){
+    if(!visibleSheet(id))return editors[id];
+    return getField(key)||fields().find(t=>!t.dataset.block);
+  }
+  function validRange(id){
+    const r=selected[id];if(!r)return null;
+    const t=target(id,r.key);
+    return t&&t.value.slice(r.a,r.b)===r.value?{...r,t}:null;
+  }
+  function forget(id){
+    const old=selected[id];
+    if(old?.node)mirrors.get(old.node)?.remove();
+    delete selected[id];delete caret[id];
+  }
+  function paintRange(id){
+    const r=validRange(id);if(!r)return;
+    const {t}=r;
+    if(selected[id].node!==t){
+      if(selected[id].node)mirrors.get(selected[id].node)?.remove();
+      selected[id].node=t;
+    }
+    let layer=mirrors.get(t);
+    if(!layer){
+      layer=element('div');layer.className='heldRange';layer.setAttribute('aria-hidden','true');mirrors.set(t,layer);
+    }
+    if(!layer.isConnected)t.after(layer);
+    layer.hidden=document.activeElement===t&&t.selectionStart!==t.selectionEnd;
+    if(layer.hidden||!t.clientWidth)return;
+    const css=getComputedStyle(t);
+    for(const prop of ['font','padding','letterSpacing','whiteSpace','overflowWrap','tabSize','lineHeight','textAlign','wordSpacing','direction'])layer.style[prop]=css[prop];
+    Object.assign(layer.style,{width:t.clientWidth+'px',height:t.clientHeight+'px',top:t.offsetTop+t.clientTop+'px',left:t.offsetLeft+t.clientLeft+'px'});
+    if(layer.range!==selected[id]){
+      layer.replaceChildren(t.value.slice(0,r.a),element('span',r.value),t.value.slice(r.b)+'\u200b');
+      layer.range=selected[id];
+    }
+    layer.scrollTop=t.scrollTop;layer.scrollLeft=t.scrollLeft;
+  }
+  function restoreRanges(){
+    for(const id of [1,2]){
+      if(selected[id]&&!validRange(id))forget(id);
+      paintRange(id);
+    }
+    showSelection();
+  }
+  function remember(t,id,blur=false){
+    if(!t?.isConnected||(!blur&&document.activeElement!==t)||t.hidden)return;
+    const a=t.selectionStart,b=t.selectionEnd,key=t.dataset.block;
+    if(a!==b){
+      if(selected[id]?.node!==t)forget(id);
+      selected[id]={a,b,key,value:t.value.slice(a,b),node:t};
+    }else if(selected[id]?.node===t)forget(id);
+    caret[id]={key,at:b};paintRange(id);showSelection();
+  }
+  function rememberActive(){
+    const t=document.activeElement;
+    if(t===editors[core.active]||container().contains(t)&&t.tagName==='TEXTAREA')remember(t,core.active);
+  }
+  function watchRange(t,id){
+    t.addEventListener('select',()=>remember(t,id));
+    t.addEventListener('selectionchange',()=>remember(t,id));
+    t.addEventListener('blur',()=>{
+      if(t.selectionStart!==t.selectionEnd)remember(t,id,true);
+      queueMicrotask(()=>paintRange(id));
+    });
+    t.addEventListener('pointerup',()=>requestAnimationFrame(()=>remember(t,id)));
+    t.addEventListener('keyup',()=>remember(t,id));
+    t.addEventListener('input',()=>{forget(id);remember(t,id)});
+    t.addEventListener('scroll',()=>paintRange(id),{passive:true});
+  }
+  function showSelection(){
+    $('linkPassage').classList.toggle('hasSelection',!!(selected[1]||selected[2]));
+  }
+  function clearRanges(){
+    for(const id of [1,2]){
+      const r=validRange(id);forget(id);
+      if(r)r.t.setSelectionRange(r.b,r.b);
+    }
+    showSelection();
+  }
+  function selectionTools(){
+    const firstRange=validRange(first()),secondRange=validRange(3-first());
+    $('selectionTools').hidden=!firstRange&&!secondRange;
+    for(const [k,r,id] of [['copyFirst',firstRange,first()],['copySecond',secondRange,3-first()]]){
+      const b=action(k,menu);b.hidden=!r;b.textContent='Copy '+name(id);
+    }
+    action('copyBoth',menu).hidden=!firstRange||!secondRange;
+    const blocked=!validRange(3-core.active)||active().readOnly;
+    action('insert',menu).disabled=blocked;
+    action('replace',menu).disabled=blocked||!validRange(core.active);
+  }
+  function selectionCommand(k){
+    if(k==='clear')return clearRanges();
+    if(['copyFirst','copySecond','copyBoth'].includes(k)){
+      const a=validRange(first())?.value,b=validRange(3-first())?.value;
+      return copy(k==='copyBoth'?[a,b].filter(Boolean).join('\n\n'):k==='copyFirst'?a:b);
+    }
+    const id=core.active,from=validRange(3-id),to=validRange(id);
+    if(!from||active().readOnly||k==='replace'&&!to)return;
+    const t=to?.t||target(id,caret[id]?.key);
+    const end=to?.b??caret[id]?.at??t.selectionEnd,start=k==='insert'?end:to.a;
+    const h=histories[id];forget(id);t.focus({preventScroll:true});
+    if(t===active())h.beginCommand();
+    t.setRangeText(from.value,start,end,'end');
+    if(t===active())h.finishCommand();else writeField(t,item(t.dataset.block));
+    remember(t,id);
+  }
   function linkSelection(){
     if(core.busy)return;
-    const field=lastArea?.isConnected&&container().contains(lastArea)&&core.active===reply()?lastArea:active();
-    let a=field.selectionStart,b=field.selectionEnd;
-    while(a<b&&/\s/.test(field.value[a]))a++;
-    while(b>a&&/\s/.test(field.value[b-1]))b--;
-    if(a===b)return toast('Highlight text first, then choose Link reply');
+    rememberActive();
+    const one=validRange(1),two=validRange(2);
+    if(!one&&!two){
+      if(!enabled)return toggleReplies();
+      return toast('Select a passage in the message first');
+    }
+    const sourceId=enabled?ref:one&&two?(marks(ref).length?ref:first()):one?1:2;
+    const a=validRange(sourceId),b=validRange(3-sourceId);
+    if(!a&&(!enabled||!item(current)))return toast('Select a passage in the message first');
     try{
-      if(field!==active()){
-        if(!item(current))return toast('Tap a marked passage to choose its reply first');
-        const next=B.assign(src(),dest(),body(),current,field.dataset.block||null,a,b);
-        apply(null,next);reveal(item(current));respond(item(current));return;
+      let meta=links(sourceId),key=current;
+      if(a){
+        let start=a.a,end=a.b;
+        while(start<end&&/\s/.test(a.t.value[start]))start++;
+        while(end>start&&/\s/.test(a.t.value[end-1]))end--;
+        if(start===end)return toast('Select some message text');
+        const overlap=marks(sourceId).filter(m=>m.start<end&&m.end>start);
+        if(overlap.length>1)return toast('Select one passage at a time');
+        key=reconnectId||overlap[0]?.id||crypto.randomUUID();
+        meta=B.mark(meta,{id:key,start,end,kind:'Reply'});
       }
-      if(mode==='thread'||visibleSheet(core.active))return toast('Select text inside a reply section first');
-      const id=core.active;
-      const overlap=marks(id).filter(m=>m.start<b&&m.end>a);
-      if(overlap.length>1)return toast('Select one passage at a time');
-      const key=reconnectId||overlap[0]?.id||crypto.randomUUID();
-      const meta=B.mark(links(id),{id:key,start:a,end:b,kind:'Reply'});
-      source(id);current=key;reconnectId=null;field.setSelectionRange(b,b);
-      apply({body:text(ref),links:meta},null);
-      respond(item(key));
+      let right=null;
+      if(b){
+        let start=b.a,end=b.b,from=b.key;
+        const id=3-sourceId;
+        if(b.t===editors[id]){
+          // Translate raw positions to their reply or free-text positions.
+          const parts=B.split(meta,links(id),text(id));
+          const span=answers(id).find(r=>!r.missing&&r.start<=start&&r.end>=end&&parts.values.has(r.id));
+          if(span){from=span.id;start-=span.start;end-=span.start}
+          else{
+            for(const r of answers(id).filter(r=>parts.values.has(r.id)).reverse()){
+              if(r.end<=b.a){
+                const skip=r.end-r.start+(r.before||0)+(r.after||0);
+                start-=skip;end-=skip;
+              }
+            }
+            if(start<0||parts.free.slice(start,end)!==b.value)throw Error('Choose text within one reply or the free text below it.');
+          }
+        }
+        right=B.assign(meta,links(id),text(id),key,from,start,end);
+      }
+      clearRanges();
+      if(sourceId!==ref){ref=sourceId;flipped=!flipped}
+      if(!enabled){enabled=true;protectedRef=true;dismissed={}}
+      current=key;reconnectId=null;pad=false;
+      apply({body:text(ref),links:meta},right);
+      configure(true,3-ref);reveal(item(key));respond(item(key));
     }catch(e){toast(e.message)}
   }
   function unlink(m){
@@ -395,7 +504,7 @@ function mountStudio(core){
   function paint(id){
     const t=editors[id],layer=layers[id],rail=handles[id],value=text(id),list=marks(id);
     layer.replaceChildren();rail.replaceChildren();
-    const show=list.length>0&&!visibleSheet(id);
+    const show=enabled&&id===ref&&list.length>0&&!visibleSheet(id);
     t.classList.toggle('markedNote',show);
     rail.hidden=layer.hidden=!show;
     if(!show)return;
@@ -414,11 +523,12 @@ function mountStudio(core){
     t.style.height='1px';t.style.height=(t.scrollHeight+2)+'px';
   }
   function fitAll(){
-    if(mode!=='thread')for(const id of [1,2])align(id);
-    if(mode!=='thread'&&!visibleSheet(reply()))return;
-    const area=container(),top=area.scrollTop;
-    for(const t of fields())fit(t);
-    area.scrollTop=top;
+    if(visibleSheet(reply())&&container().clientWidth){
+      const area=container(),top=area.scrollTop;
+      for(const t of fields())fit(t);
+      area.scrollTop=top;
+    }
+    for(const id of [1,2]){align(id);paintRange(id)}
   }
   function writeField(t,m){
     const id=reply(),box=container(),top=box.scrollTop;
@@ -443,6 +553,7 @@ function mountStudio(core){
     if(m)t.dataset.block=m.id;
     t.placeholder=m?'Write a reply…':'Free text…';
     t.setAttribute('aria-label',m?'Reply to '+section(ref,m).slice(0,75):'Free text');
+    watchRange(t,reply());
     t.onfocus=()=>{lastArea=t;core.setActivePane(reply())};
     t.onselect=()=>{lastArea=t;showSelection()};
     t.onselectionchange=showSelection;
@@ -463,7 +574,7 @@ function mountStudio(core){
     const old=lastArea,focused=old&&document.activeElement===old;
     const anchor=focused?[old.dataset.block,old.selectionStart,old.selectionEnd]:null;
     lastArea=null;
-    const areas=[rows,sheets[1],sheets[2]],box=container(),scroll=box.scrollTop;
+    const areas=[sheets[1],sheets[2]],box=container(),scroll=box.scrollTop;
     for(const id of [1,2]){
       const show=visibleSheet(id);
       sheets[id].hidden=!show;editors[id].hidden=show;
@@ -472,26 +583,17 @@ function mountStudio(core){
     for(const root of areas)root.replaceChildren();
     const list=all();
     if(!item(current))current=list[0]?.id||null;
-    if(mode!=='thread'&&!visibleSheet(reply())){setCurrent(current);return}
-    if(!list.length){
-      const help=element('button','Select a passage in Split and choose Link reply');
-      help.onclick=()=>change('split',ref);box.append(help);
-    }
+    if(!visibleSheet(reply())){setCurrent(current);return}
     const parts=B.split(src(),dest(),body());
     for(const m of list){
       const group=element('section');group.className='replyPart';group.dataset.pair=m.id;
-      if(mode==='thread'){
-        const quote=element('button',section(ref,m));quote.className='excerpt';quote.setAttribute('aria-expanded','true');
-        quote.onclick=()=>quote.setAttribute('aria-expanded',String(!quote.classList.toggle('short')));
-        group.append(quote);
-      }
       const link=element('button');link.className='breakLink';link.title='Unlink and keep text';
       link.setAttribute('aria-label','Unlink reply to '+section(ref,m).slice(0,60));link.append(linkIcon());
       link.onclick=()=>unlink(m);
       group.append(link,fieldFor(m,parts.values.get(m.id)));box.append(group);
     }
     const free=element('section');free.className='freePart';free.append(fieldFor(null,parts.free));box.append(free);
-    if(mode==='thread')for(const missing of B.marks(src()).filter(m=>m.missing)){
+    for(const missing of B.marks(src()).filter(m=>m.missing)){
       const pending=answers(reply()).find(r=>r.id===missing.id&&!r.missing);
       const group=element('section'),relink=element('button','Relink'),remove=element('button','Detach');
       relink.onclick=()=>{change('split',ref);reconnectId=missing.id;toast('Select a replacement passage and choose Link reply')};
@@ -504,16 +606,13 @@ function mountStudio(core){
       if(t){t.focus({preventScroll:true});t.setSelectionRange(anchor[1],anchor[2])}
     }
   }
-  function showSelection(){
-    const t=lastArea?.isConnected&&core.active===reply()?lastArea:active();
-    const has=!t.hidden&&t.selectionStart!==t.selectionEnd;
-    $('linkPassage').classList.toggle('hasSelection',has);
-  }
   for(const id of [1,2]){
     const t=editors[id],layer=layers[id]=element('div'),rail=handles[id]=element('div'),sheet=sheets[id]=element('div');
     sheet.className='replySheet';sheet.hidden=true;rail.className='passageHandles';
     layer.className='markLayer';layer.hidden=true;layer.setAttribute('aria-hidden','true');t.after(layer,rail,sheet);
-    new ResizeObserver(()=>align(id)).observe(t);
+    watchRange(t,id);
+    core.panes[id].querySelector('.replyBanner button').onclick=()=>{dismissed[id]=true;refreshAccess();save()};
+    new ResizeObserver(()=>{align(id);paintRange(id)}).observe(t);
     new ResizeObserver(()=>{if(!sheet.hidden)fitAll()}).observe(sheet);
     t.addEventListener('scroll',()=>align(id));
     t.addEventListener('focus',()=>lastArea=null);
@@ -544,14 +643,14 @@ function mountStudio(core){
   window.visualViewport?.addEventListener('resize',fitAll);
   function changed(id,restored){
     if(writing)return;
-    if(!restored&&id===ref&&mode!=='thread'&&visibleSheet(reply())&&!sheets[reply()].hidden){
+    if(!restored&&id===ref&&visibleSheet(reply())&&!sheets[reply()].hidden){
       const inputs=Array.from(sheets[reply()].querySelectorAll('textarea[data-block]')),list=all();
       if(inputs.length===list.length&&inputs.every((t,i)=>t.dataset.block===list[i].id)){
         paint(id);setCurrent(current);showSelection();return;
       }
     }
     renderLinks();
-    if(restored)core.setActivePane(id);
+    if(restored){forget(id);core.setActivePane(id)}restoreRanges();
   }
   async function startReply(){
     const original=$('original').value;
@@ -573,9 +672,8 @@ function mountStudio(core){
       if(!$('composer').open||$('original').value!==original)return toast('Message and draft saved in Notebook');
       $('composer').close();$('original').value='';ref=1;mode='edge';
       for(const [i,row] of [a,b].entries())core.useDocument(i+1,row.title,row.body,'\n',null,false,row.id);
-      protectedRef=true;quiet=false;rows.classList.remove('quiet');
-      core.setFileBusy(false);change($('replyMode').value,2);
-      if(mode==='thread')rows.querySelector('textarea')?.focus();else focus(2);
+      flipped=false;enabled=true;protectedRef=true;dismissed={};
+      core.setFileBusy(false);change('split',1);focus(1);
       window.dispatchEvent(new CustomEvent('notebook-edited',{detail:{linked:false}}));
     }catch(e){alert('Could not start the reply. '+e.message)}
     finally{core.setFileBusy(false);waiting=false}
@@ -618,36 +716,41 @@ function mountStudio(core){
     button?.closest('dialog')?.close();
     if(k==='close')return;
     if(k==='menu')return showMenu();
-    if(k==='peek')return peek();
-    if(k==='side'){edgeSide=edgeSide==='left'?'right':'left';refreshAccess();save();return}
+    if(k==='fullscreen')return rail.fullscreen();
+    if(k==='replies')return toggleReplies();
+    if(['copyFirst','copySecond','copyBoth','insert','replace','clear'].includes(k))return selectionCommand(k);
+    if(k==='syncPoints'){followLinks=!followLinks;if(followLinks&&!core.linked)$('btnSyncScroll').click();refreshAccess();save();core.alignScroll(core.active);return}
+    if(k==='side'){flipped=!flipped;splitControls();refreshAccess();save();return}
     if(k==='mark')return linkSelection();
     if(k==='earlier'||k==='later')return movePair(item(current),all().indexOf(item(current))+(k==='earlier'?-1:1));
     if(k==='next')return nextReply();
     if(core.busy)return;
-    if(['edge','split','thread'].includes(k))return change(k);
-    if(k==='solo')return change('edge');
-    if(k==='switch'){change('edge',3-core.active);return}
+    if(k==='solo')return configure(!core.split);
+    if(k==='switch'){
+      const id=3-core.active;configure(core.split,id);
+      if(!editors[id].hidden)focus(id);
+      else (getField(current)||fields()[0])?.focus({preventScroll:true});
+      return;
+    }
     if(k==='copyReply'||k==='copy'){
       if(k==='copyReply'&&all().length){
-        if(mode==='thread')return copy(B.copy(src(),dest(),body()));
+
         return copy(B.join(src(),B.split(src(),dest(),body())).body);
       }
       return copy(text(k==='copy'?core.active:reply()));
     }
-    if(k==='lock'){protectedRef=!protectedRef;if(mode==='thread')change('split');else core.renderView();toast(protectedRef?'Reference protected':'Reference editable');return}
-    if(k==='quotes'){quiet=!quiet;rows.classList.toggle('quiet',quiet);action('quotes').setAttribute('aria-pressed',quiet);fitAll();return}
+    if(k==='lock'){protectedRef=!protectedRef;core.renderView();core.setActivePane(core.active);toast(protectedRef?'Reference protected':'Reference editable');return}
     if(k==='flip'){
       flipped=!flipped;
-      if(mode==='split'){splitControls();save();core.alignScroll(core.active)}
+      if(mode==='split'){splitControls();rail.layout();save();core.alignScroll(core.active)}
       else change('split');
       return;
     }
-    if(k==='swap'){ref=reply();return change('split',reply())}
+    if(k==='swap'){ref=reply();flipped=!flipped;clearRanges();return change('split',reply())}
     if(k==='pair')return pairMenu();
     if(k==='orientation'||k==='linked'){
-      if(mode!=='split')change('split');
       $(k==='orientation'?'btnLayout':'btnSyncScroll').click();
-      if(k==='linked')toast(core.linked?'Scrolling together':'Scrolling independently');
+      if(k==='linked'){if(!core.linked)followLinks=false;refreshAccess();save();toast(core.linked?'Scrolling together':'Scrolling independently')}
       return;
     }
     if(k==='openFirst'||k==='openSecond'){
@@ -655,12 +758,11 @@ function mountStudio(core){
     }
     if(k==='settings')return $('btnOptions').click();
     if(k==='zen'){zen=!zen;refreshAccess();if(zen)toast('Tap the bottom handle to restore controls');return}
-    if(k==='pad'){if(mode==='thread')change('edge',reply());pad=!pad;refreshAccess();renderLinks();if(!active().hidden)focus(core.active);return}
-    if(k==='respond'){$('replyMode').value=mode;modal('composer');return}
-    if(k==='styled'){if(mode==='thread')change('edge',reply());return reading()}
+    if(k==='pad'){pad=!pad;refreshAccess();renderLinks();if(!active().hidden)focus(core.active);return}
+    if(k==='respond'){modal('composer');return}
+    if(k==='styled'){return reading()}
     if(k==='export')return window.editorLibrary.exportFile();
-    if(k==='create'){if(mode==='thread')change('edge');$('btnNotebook').click();$('createNote').click();return}
-    if(k==='btnNew'&&mode==='thread')change('edge');
+    if(k==='create'){$('btnNotebook').click();$('createNote').click();return}
     if(k.startsWith('btn'))$(k).click();
   }
   document.addEventListener('click',e=>{
@@ -671,8 +773,8 @@ function mountStudio(core){
   window.addEventListener('dueldoc-menu',showMenu);
   window.addEventListener('dueldoc-sync-paused',()=>toast('Sync paused · Reconnect in Notebook'));
   document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&menu.open){e.preventDefault();menu.close();return}
     if(document.querySelector('dialog[open]'))return;
-    if(e.key==='Escape'&&!$('peekLayer').hidden){closePeek();return}
     if(e.key==='Escape'&&zen){doAction('zen');return}
     if(e.key==='Escape'){showMenu();return}
     if(!(e.metaKey||e.ctrlKey)||e.altKey)return;
@@ -681,15 +783,67 @@ function mountStudio(core){
     if(k){e.preventDefault();doAction(k)}
   });
   document.addEventListener('pointerdown',e=>{
-    if(e.target.closest('#divider,.strip,#dock,#restoreMenu'))e.preventDefault();
-  });
+    if(menu.open&&!e.target.closest('#actions,#dock,#restoreMenu,[data-do=menu]')){
+      if(document.activeElement===$('docName'))$('docName').blur();
+      menu.close();
+    }
+    if(e.target.closest('#divider,.strip,#dock,#restoreMenu,#actions button')){
+      if(document.activeElement===$('docName'))$('docName').blur();
+      rememberActive();e.preventDefault();
+    }
+  },true);
   for(const d of document.querySelectorAll('dialog.replace-dialog')){
     let outer=false;
     const outside=e=>{const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientY<r.top||e.clientX>r.right||e.clientY>r.bottom};
     d.addEventListener('pointerdown',e=>{outer=e.target===d&&outside(e)});
     d.addEventListener('click',e=>{if(e.target===d&&outer&&outside(e))d.close('cancel')});
   }
+  // Match scroll positions at linked passages and interpolate in the gaps.
+  function follow(id,from,to,mirrored){
+    if(rail.dragging())return true;
+    if(!enabled||!followLinks||!visibleSheet(reply()))return false;
+    const span=from.scrollHeight-from.clientHeight,other=to.scrollHeight-to.clientHeight;
+    if(span<=0||other<=0)return false;
+    const points=[[0,0]];
+    const message=editors[ref],sheet=container(),origin=message.getBoundingClientRect().top,offset=sheet.getBoundingClientRect().top;
+    const line=layers[ref].children;
+    for(const [i,m] of all().entries()){
+      const field=getField(m.id);if(!line[i]||!field)continue;
+      const a=line[i].getBoundingClientRect().top-origin+message.scrollTop-8;
+      const b=field.getBoundingClientRect().top-offset+sheet.scrollTop-10;
+      const x=id===ref?a:b,y=id===ref?b:a;
+      if(x>points.at(-1)[0]&&y>points.at(-1)[1]&&x<span&&y<other)points.push([x,y]);
+    }
+    points.push([span,other]);
+    const pos=Math.max(0,Math.min(span,from.scrollTop));
+    const j=points.findIndex(([x],i)=>i&&x>=pos);
+    if(j<1)return false;
+    const [x,y]=points[j-1],[u,v]=points[j];
+    const target=y+(pos-x)*(v-y)/(u-x);
+    if(Math.abs(target-to.scrollTop)>.5){to.scrollTop=target;mirrored.set(to,to.scrollTop)}
+    return true;
+  }
+  const rail=attachDivider(core,{first,configure,resize:setRatio,ratio:()=>ratios[sideIndex()],toast});
+  const scrollKey='dueldoc:positions:v3';
+  function storePositions(){
+    try{localStorage.setItem(scrollKey,JSON.stringify([1,2].map(id=>({
+      note:documents[id].library||null,length:text(id).length,top:scroller(id).scrollTop,left:scroller(id).scrollLeft
+    }))))}catch{}
+  }
+  window.addEventListener('pagehide',storePositions);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)storePositions()});
+  requestAnimationFrame(()=>{
+    try{
+      const data=JSON.parse(localStorage.getItem(scrollKey));
+      for(const id of [1,2]){
+        const saved=data?.[id-1];
+        if(saved&&saved.note===(documents[id].library||null)&&saved.length===text(id).length){
+          scroller(id).scrollTop=saved.top;scroller(id).scrollLeft=saved.left;
+        }
+      }
+    }catch{}
+  });
   theme();
-  if(mode==='thread')core.configure(reply(),reply(),false);
-  return {draw,opened,replaced,activeChanged,changed,setScheme,scroller};
+  if(saved.mode==='thread')core.configure(reply(),ref,true);
+  return {draw,opened,replaced,activeChanged,changed,setScheme,scroller,fresh,follow};
 }

@@ -5,6 +5,7 @@ import {Script} from 'node:vm';
 import '../../note-index.js';
 import {provision} from '../public/provision.js';
 import {rememberedKey} from '../public/vault-client.js';
+const source=file=>readFile(new URL("../../"+file,import.meta.url),"utf8");
 
 test('search includes local collections, restore preserves pinned notes and hides trashed entries',()=>{
   const records=[{title:'Plans',body:'Visit',collection:'Mountain',pinned:true,trashed:true}];
@@ -48,13 +49,14 @@ test('trusted setup saves a wrapped key before sending proof and never replaces 
   assert.ok(!JSON.stringify(records.get(account)).includes(first.code));
 });
 test('phone controls, shell and local modules are packaged together',async()=>{
-  const source=async file=>readFile(new URL('../../'+file,import.meta.url),'utf8');
   const html=await source('index.html'),js=await source('studio.js');
   new Script(js);
   const ids=Array.from(html.matchAll(/\bid="([^"]+)"/g),m=>m[1]);
   assert.equal(ids.length,new Set(ids).size);
   for(const [,id] of js.matchAll(/\$\('([a-zA-Z0-9]+)'\)/g))assert.ok(ids.includes(id),id);
-  for(const view of ['edge','split','thread'])assert.ok(html.includes('data-do="'+view+'"'));
+  for(const view of ['edge','split','thread','equal'])assert.ok(!html.includes('data-do="'+view+'"'));
+  new Script(await source('rail.js'));
+  for(const view of ['solo','fullscreen','replies','mark'])assert.ok(html.includes('data-do="'+view+'"'));
   assert.equal((html.match(/<textarea class="editor"/g)||[]).length,2);
   assert.doesNotMatch(js,/innerHTML|window\.open\(/);
   assert.match(await source('sw.js'),/studio\.css/);
@@ -74,4 +76,33 @@ test('the split bar and Compare notes share controls with text alternatives',asy
   assert.doesNotMatch(html,/data-do="(work|equal)"/);
   assert.match(bar,/id="grip"/);
   assert.match(bar,/data-do="menu"/);
+});
+
+test('divider adapts to text size, keyboard height and narrow displays without overlapping snap regions',async()=>{
+  const context={};
+  new Script(await source('rail.js')).runInNewContext(context);
+  const limits=context.dividerLimits;
+  for(const size of [10,17,36])for(const side of [true,false])for(const axis of [144,240,320,390,840,1280]){
+    const {span,snap,restore,floor,minimum}=limits(axis,side,size);
+    assert.equal(span,axis-45);
+    assert.ok(0<snap&&snap<restore&&restore<=span/2);
+    assert.ok(floor<span/2&&floor>=minimum*span/100);
+    assert.ok(minimum<50&&minimum*span/100>snap);
+  }
+  assert.ok(limits(840,true,36).floor>limits(840,true,17).floor);
+  assert.ok(limits(840,false,17).floor<limits(840,true,17).floor);
+});
+
+test('all divider actions have a menu equivalent in both layouts and the module ships offline',async()=>{
+  const html=await source('index.html');
+  const bar=html.split('id="divider"')[1].split('</div>')[0];
+  const menu=html.split('id="actions"')[1].split('</dialog>')[0];
+  for(const [,k] of bar.matchAll(/data-do="([^"]+)"/g)){
+    if(k!=='menu')assert.ok(menu.includes('data-do="'+k+'"'),k);
+  }
+  assert.equal((html.match(/class="replyBanner"/g)||[]).length,2);
+  assert.doesNotMatch(html,/id="(?:points|thread|peekLayer)"/);
+  assert.match(html,/src="\.\/rail\.js"/);
+  assert.match(await source('sw.js'),/'rail\.js'/);
+  assert.match(await source('cloud/prepare-editor.mjs'),/'rail\.js'/);
 });
