@@ -399,11 +399,11 @@
     });
   }
   function metadata(row){
-    return {shared:!!row.shared,role:row.role||null,baseCopy:row.shared?{title:row.title,body:row.body,links:row.links??null}:null};
+    return {shared:!!row.shared,role:row.role||null,badge:row.badge??null,baseCopy:(row.shared||globalThis.DDShop&&row.body?.startsWith(DDShop.prefix))?{title:row.title,body:row.body,links:row.links??null}:null};
   }
   function detached(local,ended=false){
     return {...local,former:ended?{account:local.account,id:local.remoteId}:null,
-      account:null,remoteId:null,shared:false,role:null,rev:0,dirty:false,issue:null,baseCopy:null};
+      account:null,remoteId:null,shared:false,role:null,badge:null,rev:0,dirty:false,issue:null,baseCopy:null};
   }
   async function syncOne(note,account,ticket) {
     // Never hold a device note's write lock while waiting for a network request.
@@ -436,7 +436,7 @@
       }
       if(saved){
         const edited=local.title!==note.title || local.body!==note.body || JSON.stringify(local.links??null)!==JSON.stringify(note.links??null);
-        return {...local,...metadata({...note,shared:!!current?.shared,role:current?.role}),rev:saved.rev,dirty:edited,issue:null};
+        return {...local,...metadata({...note,shared:!!current?.shared,role:current?.role,badge:current?.badge}),rev:saved.rev,dirty:edited,issue:null};
       }
       if(local.issue)return {...local,issue:null};
     });
@@ -529,6 +529,7 @@
     for(const entry of selection) {
       const {local,remote:cloud,title,state,time}=entry, key=local?.id || cloud.id;
       const line=document.createElement('div');line.className='library-row';line.dataset.key=key;
+      if(cloud?.shopping||globalThis.DDShop&&local?.body?.startsWith(DDShop.prefix))line.dataset.kind='shopping';
       const open=beside=>openNote(local,cloud,beside);
       const primary=button('',()=>open(false));primary.className='note-main';
       primary.setAttribute('aria-label',(local?'Open ':'Keep on device and open ')+title);
@@ -546,7 +547,7 @@
       if(local?.former)status.textContent='Access ended · Private copy';
       detail.append(status);
       const role=cloud?.role||local?.role;
-      if(role)detail.append(' · Shared · '+({view:'Viewer',edit:'Editor',owner:'Owner'}[role]));
+      if(role)detail.append(' · Shared · '+({view:'Viewer',shopper:'Shopper',edit:'Editor',owner:'Owner'}[role]));
       if(quick){
         const match=editor.panes().find(x=>local&&x.library===local.id);
         if(match){line.dataset.current=match.id===target?'yes':'other';detail.append(match.id===target?' · Selected':' · Open '+match.label.toLowerCase())}
@@ -590,7 +591,7 @@
       if(local || owner)line.append(more);
       if(expanded===key && (local || owner)){
         const actions=document.createElement('div');actions.className='note-actions';
-        if(local?.id!==editor.snapshot().doc.library || !local){
+        if(local?.id!==editor.snapshot().doc.library || !local || line.dataset.kind==='shopping'){
           const beside=button(local?'Open beside':'Keep & open beside',()=>open(true));
           beside.disabled=!local && !navigator.onLine;actions.append(beside);
         }
@@ -613,7 +614,7 @@
           if(local.issue && local.account===owner)actions.append(button('Keep edits as new cloud note',async()=>{
             await library.change(local.id,n=>{
               if(!n || !n.issue || n.account!==owner) throw Error('Refresh the notebook and review the latest copy.');
-              return {...n,remoteId:crypto.randomUUID(),rev:0,dirty:true,issue:null,shared:false,role:null,baseCopy:null,former:null};
+              return {...n,remoteId:crypto.randomUUID(),rev:0,dirty:true,issue:null,shared:false,role:null,badge:null,baseCopy:null,former:null};
             });
             await render();await synchronize();
           }));
@@ -708,6 +709,7 @@
   el('btnOpen').onclick=run(show);
   const createDialog=el('newNoteDialog'), titleField=el('newNoteTitle');
   el('createNote').onclick=()=>{
+    if(el('newNoteKind'))el('newNoteKind').value='text';
     titleField.value='';titleField.setCustomValidity('');createDialog.returnValue='';
     createDialog.showModal();
   };
@@ -716,7 +718,7 @@
   createDialog.addEventListener('close',run(async()=>{
     const title=titleField.value.trim();titleField.value='';
     if(createDialog.returnValue!=='create' || !title) return;
-    if(await editor.create(title)){dialog.close();editor.focus();await render();}
+    if(await editor.create(title,el('newNoteKind')?.value)){dialog.close();editor.focus();await render();}
   }));
   el('exportFile').onclick=()=>editor.exportFile();
   el('accountConnect').onclick=()=>{
@@ -770,5 +772,5 @@
     else restoreHosted();
   });
   setInterval(()=>{if(owner && !document.hidden&&!syncing&&navigator.onLine&&
-    (remote.some(n=>n.shared)||!lastSync||Date.now()-lastSync>=44000))synchronize().catch(report);},15000);
+    (remote.some(n=>n.shared&&Date.now()-lastSync>=(n.shopping?4500:14000))||!lastSync||Date.now()-lastSync>=44000))synchronize().catch(report);},5000);
 })();

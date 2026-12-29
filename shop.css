@@ -1,0 +1,93 @@
+/* Pane-specific controls, using the editor palette. */
+.isShopping .editor-container>:not(.shopping),body.listActive :is([data-do=styled],[data-do=pad],#selectionTools,#movePassage,#replyTools),
+body.listOpen :is([data-do=pair],[data-do=mark],[data-do=copyReply],[data-do=lock],[data-do=replies],[data-do=respond],[data-do=swap]){display:none!important}
+.library-row[data-kind=shopping] .note-main strong{border-bottom:3px double var(--ink);padding-bottom:1px;width:fit-content}
+.isShopping .editor-container{position:relative;overflow:hidden;flex:1;min-height:0}
+.shopping{position:absolute;inset:0;display:flex;flex-direction:column;container-type:inline-size;background:var(--bg-color);font-family:var(--face);font-size:var(--font-size);line-height:1.35}
+.shopping [hidden],.shopSheet [hidden],.shTrack[hidden]{display:none!important}
+.shopping button,.shopSheet button{font:inherit;line-height:1.3;user-select:none;-webkit-touch-callout:none;color:inherit}
+.shHead,.shFoot{flex:none;display:flex;align-items:center;gap:4px;padding:3px 7px;background:var(--surface-color);font:500 13px/1.3 system-ui,sans-serif}
+.shHead{flex-wrap:wrap;border-bottom:3px double color-mix(in srgb,var(--ink) 42%,var(--border-color))}
+.shHead>button{padding:3px;min-height:37px}
+.shHead>button span,.shPlus span{display:grid;place-items:center}
+.shHead .ico,.shPlus .ico{width:18px;height:18px}
+.shHead .shGroup{font-weight:650;color:var(--ink)}
+.shMode{width:34px;color:var(--ink)!important}
+.shMode.edit,.shMode.lock{background:var(--tint)}
+.shHead .shCount{flex:1;text-align:right;color:var(--muted);font-size:12px}
+.shHead .shDue{width:100%;color:var(--ink)}
+.shChips{width:100%;overflow:auto;display:flex;gap:5px;scrollbar-width:none}
+.shChips:empty{display:none}
+.shChips button{background:var(--tint);padding:6px 10px;white-space:nowrap;font-size:13px;min-height:32px}
+.shFoot{flex-direction:column;border-top:1px solid var(--border-color);padding-bottom:max(env(safe-area-inset-bottom),5px)}
+.shFoot:empty,.zen .shFoot,.zen .shHead{display:none}
+.shFoot .shRow{width:100%;flex-wrap:nowrap}
+.shRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.shRow>input,.shRow>label,.shRow>.shWide{flex:1;min-width:min(108px,100%)}
+.shFoot input,.shRename,.shopSheet input:not([type=checkbox]),.shopSheet select,.shPreview{box-sizing:border-box;border:1px solid var(--border-color);border-radius:10px;padding:9px 10px;font:16px/1.3 system-ui,sans-serif;background:var(--bg-color);color:var(--text-color);width:100%;min-width:0}
+.shFoot button.shPlus{width:38px;height:38px;background:var(--ink);color:var(--bg-color)}
+.shList{min-height:0;overflow:auto;flex:1;overscroll-behavior:contain;padding-block-end:86px;scrollbar-width:thin;scrollbar-color:var(--border-color) transparent}
+.shCategory,.shItem{display:flex;align-items:center;border-bottom:1px solid var(--border-color)}
+.shCategory{position:sticky;top:0;background:color-mix(in srgb,var(--surface-color) 84%,var(--ink) 16%);z-index:1;font:13px/1.3 system-ui,sans-serif}
+.shCategory button{padding:4px 9px;min-height:40px;color:var(--ink)}
+.shCategory .shToggle{display:flex;flex:1;align-items:center;gap:8px;text-align:left;overflow-wrap:anywhere}
+.shToggle strong{flex:1;min-width:0;font-weight:650}
+.shToggle small,.shName small{font:12px/1.3 system-ui,sans-serif;color:var(--muted)}
+.shArrow{width:13px;font-size:18px}
+.shHandle{touch-action:none;cursor:grab}
+.shDrop .shCategory{box-shadow:inset 0 -3px var(--ink)}
+.shItem{padding:1px 6px;min-height:48px}
+.shItem.shTagged{background:var(--tint)}
+.shTagged button:disabled{pointer-events:none}
+.shItem .shCircle{display:grid;place-items:center;flex:none;width:40px;height:44px;background:none}
+.shCircle:before{content:"";width:18px;height:18px;border:1.6px solid var(--ink);border-radius:50%}
+.shCircle[aria-checked=true]:before{background:var(--ink)}
+.shCircle[aria-checked=mixed]:before{background:linear-gradient(0deg,var(--ink) 49%,transparent 50%)}
+.shItem .shName{flex:1;text-align:left;overflow-wrap:anywhere;min-height:44px;padding:6px 4px}
+.shName small{display:block;margin-top:2px}
+.shDone:not(.shAck) .shName,.shOff .shName{opacity:.56}
+.shAck .shCircle:before{box-shadow:inset 0 0 0 3px var(--bg-color)}
+.shAck small{color:var(--ink)}
+.shItem .shQty{touch-action:none;color:var(--ink);font:600 .92em/1.25 system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:ns-resize;min-height:44px;max-width:43%;padding:4px 9px;overflow-wrap:anywhere}
+.big .shCircle:before{width:25px;height:25px}
+.left .shQty{order:-1}
+.left .shCircle{order:2}
+.dense .shItem,.dense .shItem button{min-height:35px;height:auto;padding-block:1px}
+.shEmpty{color:var(--muted);font:14px/1.5 system-ui,sans-serif;padding:20px}
+.shEmpty h3{color:var(--text-color);margin-bottom:4px}
+.shEmpty p{margin-top:0}
+.shTrack{position:fixed;z-index:100;background:var(--ink);height:184px;border-radius:5px;width:4px;pointer-events:none;box-shadow:0 1px 7px #0005}
+.shBubble{position:absolute;white-space:nowrap;background:var(--ink);color:var(--bg-color);border-radius:14px;padding:8px 12px;font:600 14px system-ui,sans-serif;box-shadow:0 3px 12px #0005}
+.shopSheet{width:min(490px,96vw);max-width:100vw;max-height:min(88dvh,760px);padding:0;border:1px solid var(--border-color);border-radius:20px;background:var(--surface-color);color:var(--text-color);font:15px/1.4 system-ui,sans-serif;overflow:hidden}
+.shopSheet[open]{display:flex;flex-direction:column}
+.shopSheet::backdrop{background:#08081288}
+.shopSheet>.shRow{padding:9px 14px;border-bottom:1px solid var(--border-color);flex-wrap:nowrap}
+.shopSheet h2{font-size:18px;flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin:0}
+.shPanel{display:flex;min-height:0;flex-direction:column;padding:14px 16px 22px;gap:10px;overflow:auto;overscroll-behavior:contain}
+.shPanel>*{flex-shrink:0}
+.shPanel h3,.shPanel p{margin:2px 0;overflow-wrap:anywhere}
+.shPanel h3{font-size:16px}
+.shPanel .shHint{font-size:14px;color:var(--muted)}
+.shBox{padding:12px;border:1px solid var(--border-color);border-radius:12px;display:grid;gap:9px}
+.shopSheet button,.shEmpty button{min-height:42px;padding:8px 12px;background:var(--tint);color:var(--ink);font-weight:550;overflow-wrap:anywhere}
+.shopSheet button:hover{outline:1px solid var(--ink)}
+.shPrimary{background:var(--ink)!important;color:var(--bg-color)!important}
+.shDanger{color:#ff909a!important}.light-theme .shDanger{color:#aa2436!important}
+.shWide{text-align:left}
+.shField{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--muted)}
+.shField.shCheck{flex-direction:row-reverse;justify-content:flex-end;align-items:center;color:var(--text-color);gap:10px;min-height:32px}
+.shCheck input{width:19px;height:19px;accent-color:var(--ink);flex:none}
+.shWarn:not(:empty){background:var(--tint);padding:12px}
+.shSummary,.shPreview{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.shPreview{height:36dvh}
+@container(max-width:265px){
+ .shHead{gap:0;padding:1px 3px}.shHead .shCount{order:4;flex:1 0 100%;text-align:center;min-height:22px}.shHead .shGroup{flex:1;font-size:12px}
+ .shItem{padding:0 2px;font-size:.88em}.shItem .shCircle{width:30px}.shItem .shQty{padding:3px;font-size:.85em}
+ .shCategory .shToggle{padding:4px;gap:3px;flex-wrap:wrap}.shToggle small{width:100%;padding-left:14px}.shCategory .shMore{padding:3px}
+ .shFoot .shRow input{min-width:0;padding-inline:5px}.shFoot .shPlus{width:31px}
+}
+@media(max-width:540px){.shopSheet{width:100vw;margin:auto auto 0;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}}
+body[data-view=edge]:has(#edgeTab[data-side=right]) .shItem,body[data-view=edge]:has(#edgeTab[data-side=right]) .shCategory{padding-right:23px}
+body[data-view=edge]:has(#edgeTab[data-side=left]) .shItem,body[data-view=edge]:has(#edgeTab[data-side=left]) .shCategory{padding-left:23px}
+body[data-view=edge]:has(#edgeTab[data-side=bottom]) .shFoot{padding-bottom:22px}
+.shPainting button:disabled{pointer-events:none}

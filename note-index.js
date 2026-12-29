@@ -44,7 +44,7 @@ globalThis.noteIndex = (() => {
     const words = query.trim().toLocaleLowerCase().split(/\s+/);
     return entries.filter(entry=>!entry.local?.trashed || filter==='trash' || filter==='review').filter(filters[filter]).filter(entry => {
       if (!words[0]) return true;
-      const content = [entry.title,entry.remote?.title,entry.local?.body,entry.local?.collection].join('\n').toLocaleLowerCase();
+      const content = [entry.title,entry.remote?.title,(globalThis.DDShop?.read(entry.local?.body)?.items.map(i=>i.name).join(' '))??entry.local?.body,entry.local?.collection].join('\n').toLocaleLowerCase();
       return words.every(word => content.includes(word));
     }).sort((a,b) => Number(!!b.local?.pinned) - Number(!!a.local?.pinned) ||
       (order === 'recent' && b.time - a.time) || a.title.localeCompare(b.title, undefined, {numeric:true}));
@@ -53,6 +53,7 @@ globalThis.noteIndex = (() => {
   // or competing renames always go to manual review.
   function reconcile(base,local,other){
     if(!base||base.links||local.links||other.links)return null;
+    if([base,local,other].some(n=>globalThis.DDShop&&n.body.startsWith(DDShop.prefix)))return DDShop.merge(base,local,other);
     const title=local.title===base.title?other.title:local.title;
     if(other.title!==base.title && title!==other.title)return null;
     const old=base.body;

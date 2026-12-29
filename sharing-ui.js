@@ -4,8 +4,9 @@ window.attachSharing=function attachSharing(api){
   const el=id=>document.getElementById(id),sheet=el('shares'),body=el('shareBody');
   const button=el('requestsButton'),status=el('shareStatus');
   const share=(action,args={})=>api.call('sharing',{action,...args});
-  const roleName={view:'View only',edit:'Can edit',owner:'Owner'};
+  const roleName={view:'View only',edit:'Can edit',shopper:'Shopper',owner:'Owner'};
   const roleChoices=[['view','View only'],['edit','Can edit']];
+  const choices=n=>n?.shopping?[...roleChoices,['shopper','Shopper · Collect, skip and add once']]:roleChoices;
   const label=m=>(m.name||'Member')+(m.badge?' · '+m.badge.slice(0,6).toUpperCase():'');
   const time=seconds=>new Date(seconds*1000).toLocaleString();
   const node=(tag,text,cls)=>{
@@ -111,7 +112,7 @@ window.attachSharing=function attachSharing(api){
       const args=entry.secret?{secret:entry.secret}:{id:entry.id};
       const name=api.rows().find(e=>e.remote?.id===room)?.title;
       const request=kind==='request',transfer=kind==='transfer';
-      const role=select(roleChoices,'view');
+      const role=select(choices(api.rows().find(e=>e.remote?.id===room)?.remote),'view');
       const card=group(heading(label(entry)),text(request?'Requests access again to '+(name||'a previous note'):transfer?
         'Offers ownership of '+(name||'a shared note')+'. All outstanding invitations end. '+(entry.retain?'The previous owner keeps edit access. All others lose access.':'All other users lose access, including the previous owner.'):'Invites you to a note · '+roleName[entry.role]),
         text('Expires '+time(entry.expires)));
@@ -143,7 +144,7 @@ window.attachSharing=function attachSharing(api){
   async function copy(note){
     const id=crypto.randomUUID();
     await api.library.change(id,()=>({id,title:(note.title.slice(0,138)+' · Copy'),body:note.body,links:null,rev:0,dirty:false,account:null,updated:Date.now()}));
-    await api.render();api.tell('Saved a private plain-text copy on this device.');close();
+    await api.render();api.tell('Saved a private copy on this device.');close();
   }
   async function compare(entry){
     const n=await api.call('get',{id:entry.remote.id,shared:entry.remote.shared});
@@ -172,8 +173,9 @@ window.attachSharing=function attachSharing(api){
   function invite(note,pair){
     const id=note.id;
     start('Invite to '+note.title);
+    if(note.shopping)body.append(text('All members can read saved trips, hidden items and list suggestions. Shoppers can collect, snooze and add one-off items.'));
     const address=input(receive,24);address.placeholder='Receive code or sharing ID';
-    const role=select(roleChoices,'view'),both=node('input');both.type='checkbox';
+    const role=select(choices(note),'view'),both=node('input');both.type='checkbox';
     body.append(text('Invitations expire in seven days. The recipient sees your identity and permission before accepting. No title, contents or activity are shown.'),field('Access',role));
     if(pair)body.append(field('Also invite to “'+pair.remote.title+'” as a separate note',both));
     body.append(field('Send privately',address),action('Create invitation',async()=>{
@@ -197,6 +199,7 @@ window.attachSharing=function attachSharing(api){
     if(!note.shared){
       if(entry.local?.dirty||entry.local?.issue)throw Error('Sync this note and resolve any conflicts before enabling sharing.');
       start('Share note');
+      if(note.shopping)body.append(text('Sharing covers this entire list, including saved trips, hidden items, schedules and learned suggestions. To leave those out, open Shopping options and choose Copy current trip only.'));
       body.append(heading(note.title),text('Enable sharing to give this note its own key. Invited people gain access only after accepting. Your other notes stay private. Sharing requires email unlock. The service can recover keys and briefly read content to validate saves and change access.'),
         action('Enable sharing',async()=>{
           await promote(note);await api.synchronize();
@@ -222,7 +225,9 @@ window.attachSharing=function attachSharing(api){
         }));
       }else if(owner){
         const badge=m.badge;
-        card.append(row(action(m.role==='view'?'Allow edits':'Make viewer',()=>modify('role',{badge,role:m.role==='view'?'edit':'view'})),
+        if(note.shopping&&m.role!=='shopper')card.append(action('Make shopper',()=>modify('role',{badge,role:'shopper'})));
+        if(m.role==='shopper')card.append(action('Make viewer',()=>modify('role',{badge,role:'view'})));
+        card.append(row(action(m.role!=='edit'?'Allow edits':'Make viewer',()=>modify('role',{badge,role:m.role!=='edit'?'edit':'view'})),
           action('Remove',()=>confirm('End access for '+label(m)+'? Their offline copy can remain. Earlier shared versions expire when the key changes.')&&modify('remove',{badge}),'danger'),
           action('Offer ownership',()=>{
             start('Transfer ownership');const retain=node('input');retain.type='checkbox';

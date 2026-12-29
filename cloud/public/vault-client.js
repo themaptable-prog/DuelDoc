@@ -1,4 +1,8 @@
 // Only the notebook origin can use its session cookie and device-bound key.
+import './shopping.js';
+const shop=globalThis.DDShop;
+const titleInfo=t=>t.startsWith(shop.titleMark)?{title:t.slice(3),shopping:true}:{title:t};
+const asTitle=v=>v.body.startsWith(shop.prefix)?shop.titleMark+v.title:v.title;
 import {api} from './common.js';
 import {deviceKey,importCode,open,seal} from './keys.js';
 import {recalledCode} from './transfer.js';
@@ -42,7 +46,7 @@ export async function notebookRequest(msg,owner,k) {
   async function decrypt(r){
     const key=await keyFor(r);
     const read=f=>open(key,part(r,f),r[f]);
-    return {id:r.id,rev:r.rev,role:r.role,shared:true,updated:r.updated,title:await read('title'),body:await read('body'),
+    return {id:r.id,rev:r.rev,role:r.role,shared:true,updated:r.updated,badge:r.badge,...titleInfo(await read('title')),body:await read('body'),
       links:r.links?JSON.parse(await read('links')):null};
   }
   if(operation==='sharing'){
@@ -55,7 +59,7 @@ export async function notebookRequest(msg,owner,k) {
     const rows=await call('notes?shared=1');
     return Promise.all(rows.map(async row=>{
       const title=row.shared?await open(await keyFor(row),part(row,'title'),row.title):await open(k,[owner,row.id,row.rev,'title'],row.title);
-      return {id:row.id,rev:row.rev,updated:row.updated,title,...(row.shared?{shared:true,role:row.role}:{})};
+      return {id:row.id,rev:row.rev,updated:row.updated,...titleInfo(title),...(row.shared?{shared:true,role:row.role,badge:row.badge}:{})};
     }));
   }
   if(v?.shared){
@@ -66,7 +70,7 @@ export async function notebookRequest(msg,owner,k) {
     if(row.rev!==v.base)throw Error('The note changed. Sync again to review both copies.');
     const key=await keyFor(row);row.rev++;
     const write=(f,value)=>seal(key,part(row,f),value);
-    return share('save',{id:v.id,base:v.base,epoch:row.epoch,title:await write('title',v.title),
+    return share('save',{id:v.id,base:v.base,epoch:row.epoch,title:await write('title',asTitle(v)),
       body:await write('body',v.body),links:v.links?await write('links',JSON.stringify(v.links)):null});
   }
   if(!/^[a-f0-9-]{36}$/i.test(v?.id)) throw Error('Invalid note.');
@@ -74,12 +78,12 @@ export async function notebookRequest(msg,owner,k) {
   if(operation==='get') {
     const row=await call(path);
     const [title,body]=await Promise.all(['title','body'].map(field=>open(k,[owner,row.id,row.rev,field],row[field])));
-    const note={id:row.id,rev:row.rev,title,body};
+    const note={id:row.id,rev:row.rev,...titleInfo(title),body};
     if(row.links)note.links=JSON.parse(await open(k,[owner,row.id,row.rev,'links'],row.links));
     return note;
   }
   if(operation==='put') {
-    const [title,body]=await Promise.all(['title','body'].map(field=>seal(k,[owner,v.id,v.base+1,field],v[field])));
+    const [title,body]=await Promise.all(['title','body'].map(field=>seal(k,[owner,v.id,v.base+1,field],field==='title'?asTitle(v):v[field])));
     const links=v.links?await seal(k,[owner,v.id,v.base+1,'links'],JSON.stringify(v.links)):null;
     return call(path,'PUT',{title,body,links,base:v.base});
   }

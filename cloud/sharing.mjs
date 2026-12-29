@@ -1,12 +1,14 @@
 // Service-assisted sharing. The Worker can unwrap enrolled accounts during
 // membership changes, conversion and write validation. Only ciphertext is persisted for note contents.
+import './public/shopping.js';
+const shop=globalThis.DDShop;
 import {seal,open,generateCode,importCode} from './public/keys.js';
 
 const day=86400;
 const fields=['title','body','links'];
 const context=(id,epoch,rev,field)=>['shared',id,epoch,rev,field];
 const grant=(user,id,epoch)=>[user,'grant',id,epoch];
-const roleOK=role=>role==='view'||role==='edit';
+const roleOK=role=>role==='view'||role==='edit'||role==='shopper';
 const token=()=>crypto.randomUUID();
 const handle=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
 const display=value=>typeof value==='string'&&/^[\p{L}\p{N} ._'-]{0,32}$/u.test(value)?value.trim():null;
@@ -54,8 +56,9 @@ export async function sharing(action,input,ctx){
    keyring.set(user,key);return key;
  };
  const room=async (owner=false)=>{
-   const r=await get('SELECT r.*,m.role,m.box,m.since FROM share_rooms r JOIN share_members m ON r.id=m.room WHERE r.id=? AND m.account=?',rid(),me);
+   const r=await get('SELECT r.*,m.role,m.shopper,m.badge,m.box,m.since FROM share_rooms r JOIN share_members m ON r.id=m.room WHERE r.id=? AND m.account=?',rid(),me);
    if(!r)gone();
+   if(r.shopper)r.role='shopper';
    if(owner&&r.owner!==me)fail(403,'Only the owner can manage this note.');
    return r;
  };
@@ -63,15 +66,15 @@ export async function sharing(action,input,ctx){
  const bump=r=>q('UPDATE share_rooms SET serial=serial+1 WHERE id=?',r.id);
  const blocked='EXISTS(SELECT 1 FROM share_blocks WHERE (account=? AND other=?) OR (account=? AND other=?))';
  const mayContact=(a,b)=>check('NOT '+blocked,a,b,b,a);
- const member=(room,user,role,box,since)=>q('INSERT INTO share_members(room,account,badge,role,box,since) VALUES (?,?,?,?,?,?)',room,user,token(),role,box,since);
+ const member=(room,user,role,box,since)=>q('INSERT INTO share_members(room,account,badge,role,box,since,shopper) VALUES (?,?,?,?,?,?,?)',room,user,token(),role==='shopper'?'view':role,box,since,+(role==='shopper'));
  const readCode=async(r,user,box)=>open(await vault(user),grant(user,r.id,r.epoch),box);
  const data=async(r,key,next,prev)=>{
    const before=await importCode(key),after=await importCode(next);
    return Promise.all(fields.map(async f=>r[f]==null?null:seal(after,context(r.id,(r.epoch||0)+1,r.rev+1,f),await open(before,prev(f),r[f]))));
  };
- const jsonRoom=r=>({id:r.id,rev:r.rev,title:r.title,body:r.body,links:r.links,box:r.box,epoch:r.epoch,role:r.role,shared:true,updated:r.updated});
+ const jsonRoom=r=>({id:r.id,rev:r.rev,title:r.title,body:r.body,links:r.links,box:r.box,epoch:r.epoch,role:r.role,badge:r.badge,shared:true,updated:r.updated});
  if(action==='list'){
-   return all('SELECT r.id,r.title,r.rev,r.epoch,r.updated,m.box,m.role FROM share_members m JOIN share_rooms r ON r.id=m.room WHERE m.account=?',me);
+   return all("SELECT r.id,r.title,r.rev,r.epoch,r.updated,m.box,m.badge,CASE WHEN m.shopper=1 THEN 'shopper' ELSE m.role END AS role FROM share_members m JOIN share_rooms r ON r.id=m.room WHERE m.account=?",me);
  }
  // Membership administration requires an unlocked notebook as well as a session.
  const signature=input.signature;
@@ -90,15 +93,21 @@ export async function sharing(action,input,ctx){
    // Reject malformed payloads before they can make a note unreadable to everyone.
    const key=await importCode(await readCode(r,me,r.box));
    try{
-     let length=0;
+     let length=0,title,body;
      for(const field of fields)if(input[field]!=null){
        const value=await open(key,context(id,r.epoch,r.rev+1,field),input[field]);
-       if(field==='title'&&(!value.trim()||value.length>150))invalid();
+       if(field==='title'){title=value;const label=value.startsWith(shop.titleMark)?value.slice(3):value;if(!label.trim()||label.length>150)invalid()}
        if(field==='body'){
-         length=value.length;
+         length=value.length;body=value;
          if(new TextEncoder().encode(value).length>256*1024)invalid();
        }
        if(field==='links')validateLinks(value,invalid,length);
+     }
+     const list=shop.read(body),typed=title.startsWith(shop.titleMark);
+     if(typed!==!!list||body.startsWith(shop.prefix)&&!list||list&&input.links!==null)invalid();
+     if(r.role==='shopper'){
+       const prior=f=>open(key,context(id,r.epoch,r.rev,f),r[f]);
+       if(!list||title!==await prior('title')||!shop.permitted(shop.read(await prior('body')),list,r.badge))invalid();
      }
    }catch{invalid()}
    await commit(guard(r),
@@ -151,7 +160,7 @@ export async function sharing(action,input,ctx){
  }
  if(action==='manage'){
    const r=await room();
-   const members=await all("SELECT m.badge, m.role,coalesce(nullif(m.alias,''),p.name) AS name,m.account=? AS self FROM share_members m JOIN share_profiles p ON m.account=p.account WHERE m.room=? AND EXISTS(SELECT 1 FROM share_members WHERE room=? AND account=?) ORDER BY m.role='owner' DESC,m.since",me,id,id,me);
+   const members=await all("SELECT m.badge, CASE WHEN m.shopper=1 THEN 'shopper' ELSE m.role END AS role,coalesce(nullif(m.alias,''),p.name) AS name,m.account=? AS self FROM share_members m JOIN share_profiles p ON m.account=p.account WHERE m.room=? AND EXISTS(SELECT 1 FROM share_members WHERE room=? AND account=?) ORDER BY m.role='owner' DESC,m.since",me,id,id,me);
    const offers=r.owner===me?await all("SELECT id,kind,role,expires FROM share_offers WHERE room=? AND sender=? AND expires>? AND kind!='request' ORDER BY expires",id,me,now):[];
    return {members,offers,role:r.role};
  }
@@ -169,9 +178,14 @@ export async function sharing(action,input,ctx){
    const former=await all('SELECT room FROM share_former WHERE account=?',me);
    return {incoming,former:former.map(x=>x.room)};
  }
+ async function requireList(r){
+   const k=await importCode(await readCode(r,r.owner,r.box));
+   if(!shop.read(await open(k,context(r.id,r.epoch,r.rev,'body'),r.body)))invalid();
+ }
  if(action==='invite'){
    const r=await room(true);
    if(!roleOK(role)||!['direct','link'].includes(input.mode))invalid();
+   if(role==='shopper'){if(input.pair)invalid();await requireList(r)}
    await limit('invite',15);await limit('daily',40,day);
    const offer=token(),expires=now+7*day;
    if(input.mode==='link'){
@@ -240,8 +254,9 @@ export async function sharing(action,input,ctx){
        q("INSERT INTO share_offers(id,room,sender,target,kind,role,retain,expires) VALUES(?,?,?,?,'transfer','owner',?,?)",token(),id,me,target,+(input.retain===true),now+day));
    }
    if(action==='role'){
+     if(role==='shopper')await requireList(r);
      if(!roleOK(role))invalid();
-     return commit(guard(r),bump(r),q('UPDATE share_members SET role=? WHERE room=? AND account=?',role,id,target));
+     return commit(guard(r),bump(r),q('UPDATE share_members SET role=?,shopper=? WHERE room=? AND account=?',role==='shopper'?'view':role,+(role==='shopper'),id,target));
    }
    return rotate(r,target,null,false);
  }
@@ -262,7 +277,7 @@ export async function sharing(action,input,ctx){
    // Demote the former owner first to satisfy the unique owner index.
    for(const m of keep.sort((a,b)=>Number(b.role==='owner')-Number(a.role==='owner'))){
      const box=await seal(await vault(m.account),grant(m.account,r.id,r.epoch+1),fresh);
-     steps.push(q('UPDATE share_members SET box=?,role=? WHERE room=? AND account=?',box,newOwner?(m.account===newOwner?'owner':'edit'):m.role,r.id,m.account));
+     steps.push(q('UPDATE share_members SET box=?,role=?,shopper=CASE WHEN ? THEN 0 ELSE shopper END WHERE room=? AND account=?',box,newOwner?(m.account===newOwner?'owner':'edit'):m.role,+!!newOwner,r.id,m.account));
    }
    return commit(...steps);
  }
@@ -304,6 +319,7 @@ export async function sharing(action,input,ctx){
  const list=await all('SELECT account,box FROM share_members WHERE room=?',r.id);
  if(list.length>=10)fail(409,'A note can have up to ten people including the owner.');
  if(list.some(m=>m.account===target))changed();
+ if(resultRole==='shopper')await requireList({...r,box:list.find(m=>m.account===r.owner).box});
  const code=await readCode(r,r.owner,list.find(m=>m.account===r.owner).box);
  const box=await seal(await vault(target),grant(target,r.id,r.epoch),code);
  await commit(guard(r),validOffer(o),mayContact(me,o.sender),bump(r),

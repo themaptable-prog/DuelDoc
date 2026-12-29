@@ -1,4 +1,4 @@
-# Publish Dual Doc v2026.12.29.5
+# Publish Dual Doc v2026.12.29.6
 
 This release updates the branded editor, the Worker and the existing D1 database. [RepoDeck](https://themaptable-prog.github.io/RepoDeck) keeps its link to [GitHub Pages](https://themaptable-prog.github.io/DuelDoc/). Pages still redirects in the same tab to [the installed app’s home](https://notebook.themaptable.com/). Install and update only from the branded address.
 
@@ -24,7 +24,7 @@ If email unlock is already enabled, no setup is needed. Otherwise, after updatin
 
 ## Publish from PowerShell
 
-For the v2026.12.29.4 Pages package with v2026.12.29.3 on the branded site, expect one new migration, `0005_collaboration.sql`. It adds collaboration tables and indexes. Existing private notes stay private until their owner enables sharing on a specific note. Before deployment, verify your backup of the existing D1 database and save any outstanding device edits.
+From v2026.12.29.5, expect one new migration, `0006_shopping.sql`. It adds a flag for the restricted Shopper role to the existing membership table. No existing note is converted. Before deployment, verify your backup of the existing D1 database and save outstanding device edits. Update **every installed editor** before using shared lists. Older versions cannot render the structured list format.
 
 1. Save outstanding local changes first. Extract the ZIP over your existing DuelDoc checkout, keeping your private `cloud/wrangler.jsonc`. The archive has no private configuration or Git history.
 2. Review the included publisher and run these commands with PowerShell 7.2 or later and Node.js 24 or later.
@@ -36,8 +36,41 @@ Unblock-File -LiteralPath .\Publish-Notebook.ps1
 ```
 
 3. The publisher runs local tests, verifies the existing Cloudflare account and D1 database, and checks the pending migration list. Use **LOGIN** if Wrangler needs browser sign-in. Pick the account owning the existing notebook. **CONFIG** is offered only when the private configuration is missing. Never commit that file.
-4. Verify the Worker name, domain and dry run. Confirm the pending list matches your installation. On a rerun after the migration succeeded, an empty list is expected. Press Enter to stop if anything is unexpected. Type **DEPLOY** to apply the pending migrations and publish. Verify [the version endpoint](https://notebook.themaptable.com/api/version) returns `2026.12.29.5`.
+4. Verify the Worker name, domain and dry run. Confirm the pending list matches your installation. On a rerun after the migration succeeded, an empty list is expected. Press Enter to stop if anything is unexpected. Type **DEPLOY** to apply the pending migrations and publish. Verify [the version endpoint](https://notebook.themaptable.com/api/version) returns `2026.12.29.6`.
 5. Verify a saved note in [the branded editor](https://notebook.themaptable.com/). Commit the public changes and push through LayAider for GitHub Pages. For an installed copy, open **Appearance and app settings → Check for updates** and restart once it offers the new version. Keep site data intact.
+
+## Shopping lists
+
+Open **Notebook → New note → Document type → Shopping list**. Text remains the default. A double rule marks a shopping document in the picker. Keep it on this device or choose **Sync this note**. A list is a single versioned, encrypted document. A new list has no example purchases, units, prices or budget. The app works offline after the editor and list have been downloaded.
+
+### Shop with one hand
+
+- The top-left icon cycles Use, Edit and Lock. Edit is preparation mode. It includes items outside this trip and exposes schedules, categories and reordering. Lock prevents changes while browsing. Use lets you collect, add, snooze and make quick changes. Hold an item name to edit inline and tap outside to save. Viewers are always locked.
+- Type a name at the bottom and press Enter. Entering `3L milk` means one carton. Paste multiple lines to add several items. Tap a category suggestion to override the highlighted choice. Previous assignments and product suggestions are kept per list. The bundled word list works locally. Category identifiers are stable, so updates can add vocabulary without overwriting renamed or deleted groups. For future updates, append new built-in categories and retain the order of existing IDs.
+- Tap the circle to collect the full target. A partial fill means some have been collected. A filled circle means complete. Tap it again to reverse. Tap the number to collect one more, including overcollection. Hold it for exact entry and switch to the target if needed.
+- Drag the number up or down to adjust collected quantity. If the drag starts at zero and goes down, it changes the target instead. Reverse during that gesture to reduce the target. Move left in 48-pixel steps while dragging vertically to multiply further increments by 10, 100 or 1,000. The scale has no tick marks. Reverse direction or hide the multiplier in Preferences. The target minimum is one. Drag increments can be set per list or item. Pack sizes stay in the name.
+- Tap Categories or Tags to regroup. Tap the totals to filter, search, switch store, select several stores, choose a sort order, expand or collapse all or reset the view. The category header stays at the top while scrolling. Tap it to fold it. Its **•••** menu can override the list's completion filter and snooze outstanding items. Custom order is retained across alphabetical sorts. In Edit, drag a group handle or use Earlier and Later. Reordering categories with one store selected saves a walking order for that store.
+- Tap the shopping settings icon for list options. Store tags can be permanent, temporary or empty. To apply one across many items, open **Store tags**, choose permanent if needed, select the store, tap names, then tap Done on the tag chip. Untagged means there is no effective store. It can be included in every store filter. A multi-store item counts once in the total. When one of its entries is checked, all views update.
+
+### Preparing and restoring trips
+
+In Edit, tap a name for its schedule. Set the starting date and interval in days for a calendar schedule, days since purchase for a purchase schedule, or every N trips. Choose the recurring quantity. You can include an item early. In the totals menu, **Everything**, **Scheduled**, **Unscheduled** and **Snoozed** help review the trip. Snoozing skips this trip and brings the item back next trip. Inactive items never contribute to active totals.
+
+Choose **Shopping options → Prepare list → Shopping options → Trip settings & reset**. Start a trip manually or choose a reset interval in hours. Zero is manual. The app checks on open, return and periodically while visible. Unfinished trips wait for confirmation unless automatic reset is enabled on this device for this list. The app does not need to run overnight. Starting a trip clears collected quantities and temporary store assignments, remembers the last stores and restores the due items. One-offs normally disappear. You can carry outstanding items forward.
+
+History defaults to five trips. Choose zero to disable it or up to 50. Oldest records can expire earlier to keep the encrypted document within its 256 KiB limit. Restore a previous trip as a separate device list. The cloud revision history for shared notes is independent of the trip setting.
+
+### Two panes, conversion and access
+
+Choose **Same list beside** to use different filters in the two panes. Alternatively use the file icon to open a different shopping list or text document opposite it. Each pane remembers its own filters and folded groups on this device. Text-only reply tools require two ordinary documents.
+
+The writing menu offers **Convert to shopping list**. It recognises one item per line, headings beginning with ##, checkboxes, a final x2 or collected/required pair, and #Store tags. Review the preview first. **View as text** is a read-only preview. Create a text copy for editing or convert in place with an automatic private backup. Linked notes, files and restricted roles offer copying where replacement is unsafe. Export and clipboard copy use readable text and omit structured settings and history.
+
+Sharing an entire shopping list includes its stored trips, learned entries, schedules and hidden items. For a smaller disclosure use **Shopping options → Copy current trip only**, check the new private list, sync it and invite people to that copy. This is an independent list. The Shopper role can collect, snooze and add one-off items. The Worker denies changes to the reusable plan, title or trip by that role. Editors can change the plan. Only the owner manages access.
+
+Different item changes can merge after reconnect. Competing counts may show **Check quantity**. Confirm the physical count before continuing. If the trip changed, use Review to keep a separate copy. The personal acknowledgment option keeps someone else's completed items visible in Remaining until you tap their circle. This action is local to your browser and never reverses their purchase. The short member identifier corresponds to Manage sharing. Membership and the encrypted document sync across devices. Personal layout, acknowledgment and launch preferences stay in this browser.
+
+In **Preferences**, select compact rows, larger circles, quantity placement, a preferred device list on launch or a screen wake lock if supported. An unsaved file draft takes precedence over the launch preference. The optional app badge uses the remaining count of an open preferred list on supported devices. No native widget, push reminder or background trip service is installed.
 
 ## Switch documents quickly
 
@@ -55,7 +88,7 @@ Tap the file icon on the divider or choose **Switch documents** from the writing
 
 ### Updates, conflicts and privacy
 
-Keep the editor open to sync. Shared notes are checked about every 15 seconds while the tab is visible, after edits and on reconnect. This is revision-based sync. Cleanly separated plain-text edits can merge. For overlapping edits or competing reply links, check **Review → Compare copies** and preserve your version as a new cloud note before reconciling. **History** offers up to eight prior versions available since joining, recovered as private copies. History resets on key rotation.
+Keep the editor open to sync. Shared lists are checked about every 5 seconds and other shared notes about every 15 seconds while the tab is visible, after edits and on reconnect. This is revision-based sync. Cleanly separated plain-text edits can merge. For overlapping edits or competing reply links, check **Review → Compare copies** and preserve your version as a new cloud note before reconciling. **History** offers up to eight prior versions available since joining, recovered as private copies. History resets on key rotation.
 
 Note titles, text and reply data are encrypted in storage. Each shared note has a separate key wrapped for each member. The Worker can recover keys through email unlock and processes plaintext transiently for conversion, write validation and key rotation. This service-assisted design trusts the Worker and mailbox. D1 also stores sharing metadata including membership, roles, optional names, identifiers, invitations, blocks and activity times. Protect operator access. Reports record account identifiers and an offer reference for manual operator review in D1’s `share_reports` table, expiring after 30 days. There is no automatic moderation or operator alert.
 

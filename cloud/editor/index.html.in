@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <title>Dual Doc v2026.12.29.5</title>
+  <title>Dual Doc v2026.12.29.6</title>
   <meta name="theme-color" content="#121212">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./favicon.ico">
@@ -458,6 +458,7 @@
     }
   </style>
   <link rel="stylesheet" href="./studio.css">
+  <link rel="stylesheet" href="./shop.css">
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
@@ -752,6 +753,7 @@
       </div>
       <div class="quick" id="movePassage" hidden><button data-do="earlier">Move earlier</button><button data-do="later">Move later</button></div>
       <div class="choices primaryActions"><button type="button" data-do="btnNotebook" aria-label="Notebook" title="Notebook"><svg class="ico" aria-hidden="true"><use href="#i-notebook-text"/></svg><span>Notebook</span></button><button type="button" data-do="btnNew" aria-label="New" title="New"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>New</span></button><button type="button" data-do="btnSave" aria-label="Save" title="Save"><svg class="ico" aria-hidden="true"><use href="#i-save"/></svg><span>Save</span></button><button type="button" data-do="copy" aria-label="Copy" title="Copy"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+      <div class="quick" id="listCommands"></div>
       <p id="modeHint"></p>
       <div class="quick" id="replyTools"><button type="button" data-do="next" aria-label="Next unanswered" title="Next unanswered"><svg class="ico" aria-hidden="true"><use href="#i-chevron-down"/></svg><span>Next unanswered</span></button><button type="button" data-do="syncPoints" aria-label="Follow passages" title="Follow passages"><svg class="ico" aria-hidden="true"><use href="#i-highlighter"/></svg><span>Follow passages</span></button><button type="button" data-do="copyReply" aria-label="Copy reply" title="Copy reply"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy reply</span></button></div>
       <label class="field">Active document<input type="text" id="docName" maxlength="150" autocomplete="off"></label>
@@ -826,6 +828,7 @@
     <form method="dialog">
       <h2 id="createNoteTitle">New device note</h2>
       <p>Give the note a title. You can sync it later from Notebook.</p>
+      <label class="field">Document type<select id="newNoteKind"><option value="text">Plain text</option><option value="shopping">Shopping list</option></select></label>
       <input id="newNoteTitle" aria-label="Note title" required maxlength="150" autocomplete="off" autofocus>
       <div class="button-group">
         <button class="btn" type="button" id="cancelCreate">Cancel</button>
@@ -871,6 +874,8 @@
   <script src="./history.js"></script>
   <script src="./blocks.js"></script>
   <script src="./rail.js"></script>
+  <script src="./shopping.js"></script>
+  <script src="./shop-ui.js"></script>
   <script src="./studio.js"></script>
   <script src="./floating.js" defer></script>
   <script src="./qr.js" defer></script>
@@ -949,6 +954,7 @@
       const redoButton = document.getElementById('btnRedo');
       const histories = {};
       function updateHistoryButtons() {
+        if(window.shopUI?.has(activeDocId))return window.shopUI.buttons();
         undoButton.disabled = editors[activeDocId].readOnly || !histories[activeDocId].canUndo();
         redoButton.disabled = editors[activeDocId].readOnly || !histories[activeDocId].canRedo();
       }
@@ -963,14 +969,15 @@
           return doc && 'nextLinks' in doc ? doc.nextLinks : doc?.links ?? null;
         }, links => { documents[id].nextLinks=links; });
       }
-      undoButton.onclick = () => histories[activeDocId].travel(false);
-      redoButton.onclick = () => histories[activeDocId].travel(true);
+      undoButton.onclick = () => window.shopUI?.has(activeDocId)?shopUI.undo(false):histories[activeDocId].travel(false);
+      redoButton.onclick = () => window.shopUI?.has(activeDocId)?shopUI.undo(true):histories[activeDocId].travel(true);
       document.addEventListener('keydown', event => {
         if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing ||
             event.target.closest('input, dialog, [contenteditable]')) return;
         const key = event.key.toLowerCase();
         if (key !== 'z' && !(key === 'y' && !event.shiftKey)) return;
         event.preventDefault();
+        if(window.shopUI?.has(activeDocId))return shopUI.undo(key === 'y'||event.shiftKey);
         if(editors[activeDocId].readOnly)return;
         histories[activeDocId].travel(key === 'y' || event.shiftKey);
       });
@@ -1141,8 +1148,32 @@
           finally {app.inert=false;}
         }
         restoreView();
+        // A launch preference cannot replace a file draft or interrupt an invitation.
+        const preferred=readRecord('dd6:prefs')?.preferred;
+        if(preferred&&!location.hash){
+          const shown=[1,2].find(id=>documents[id]?.library===preferred&&DDShop.read(documents[id].text));
+          if(shown){
+            activeDocId=shown;
+            if(!isSplit)firstDocId=shown;
+          }else if(documents[activeDocId].library||!documents[activeDocId].text){
+            app.inert=true;
+            try{
+              const row=await deviceNotes.get(preferred);
+              if(row&&!row.trashed&&DDShop.read(row.body))loadLibrary(activeDocId,row);
+            }catch{}finally{app.inert=false}
+          }
+        }
         studio = mountStudio({
           editors,panes,documents,histories,renderView,persistView,alignScroll,setActivePane,useDocument,canReplaceDocument,setFileBusy,
+          persistDocument,loadLibrary,updateHistoryButtons,downloadDocument,
+          async duplicate(id){
+            const doc=documents[id],other=3-id;
+            if(!doc.library||!await canReplaceDocument(other,'Open'))return;
+            await doc.writing;
+            if(doc.writeError||documents[id]!==doc)return;
+            loadLibrary(other,await deviceNotes.get(doc.library));
+            isSplit=true;studio.opened(other,true);renderView();setActivePane(other);persistView();
+          },
           get active(){return activeDocId},get first(){return firstDocId},get split(){return isSplit},
           get side(){return splitMode==='side'},get linked(){return syncScroll},get wrap(){return isTextWrapped},
           get dark(){return isDarkTheme},get busy(){return fileBusy},
@@ -1162,7 +1193,7 @@
         }
 
         activeDocTitle.addEventListener('input', () => {
-          if(documents[activeDocId].role==="view")return;
+          if(['shopper','view'].includes(documents[activeDocId].role))return;
           const name = activeDocTitle.value.trim();
           const doc = documents[activeDocId];
           if (name && name !== doc.name) {
@@ -1350,12 +1381,12 @@
           `Once you’ve saved the download for “${doc.name}”, you can replace this draft.`, 'Replace') === 'discard';
       }
 
-      function useDocument(id, name, text, lineEnding = '\n', handle = null, copyOnly = false, library = null, links = null, role = null) {
+      function useDocument(id, name, text, lineEnding = '\n', handle = null, copyOnly = false, library = null, links = null, role = null, badge = null) {
         const refreshing = !!library && documents[id]?.library === library;
         const field = editors[id];
         const caret = refreshing && [field.selectionStart, field.selectionEnd, field.selectionDirection];
         const top = field.scrollTop, left = field.scrollLeft;
-        documents[id] = { name, text, savedName: name, savedText: text, copyOnly, lineEnding, handle, library, role, links, storedLinks:JSON.stringify(links), storedName:name,storedText:text };
+        documents[id] = { name, text, savedName: name, savedText: text, copyOnly, lineEnding, handle, library, role, badge, links, storedLinks:JSON.stringify(links), storedName:name,storedText:text };
         replaceEditorText(id, text);
         if (refreshing) {
           field.setSelectionRange(...caret);
@@ -1368,7 +1399,7 @@
         if (activeDocId === id) {
           resetShift();
           updateSaveButton();
-          if (!refreshing) editors[id].focus();
+          if (!refreshing && !window.shopUI?.has(id)) editors[id].focus();
         }
       }
 
@@ -1751,11 +1782,17 @@
       navEnd.addEventListener('click', () => moveCursor('end'));
 
       function loadLibrary(id,row){
-        useDocument(id,row.title,row.body,'\n',null,false,row.id,row.links??null,row.role??null);
+        useDocument(id,row.title,row.body,'\n',null,false,row.id,row.links??null,row.role??null,row.badge??null);
       }
       function queueDeviceEdit(id,doc){
         if(doc.role==='view')return;
-        const title=doc.name, body=doc.text, links=doc.links, meta=JSON.stringify(links);
+        const title=doc.name, body=doc.text;
+        const sibling=documents[3-id];
+        if(doc.library && doc.library===sibling?.library && body.startsWith(DDShop.prefix) && sibling.text===body){
+          sibling.name=sibling.storedName=sibling.savedName=title;
+          paneTitles[3-id].textContent=title;
+        }
+        const links=doc.links, meta=JSON.stringify(links);
         if(title===doc.storedName && body===doc.storedText && meta===doc.storedLinks && !doc.writing && !doc.writeError) return;
         doc.pendingWrites=(doc.pendingWrites||0)+1;
         doc.writing=(doc.writing||Promise.resolve()).then(async()=>{
@@ -1775,14 +1812,14 @@
       }
       window.editorLibrary={
         snapshot(){const id=activeDocId, doc=documents[id];return {id,doc,title:doc.name,links:doc.links,body:editors[id].value};},
-        async create(title){
+        async create(title,kind='text'){
           if(fileBusy) return false;
           const id=activeDocId;
           setFileBusy(true);
           try {
             if(!await canReplaceDocument(id,'Open')) return false;
             const ref=crypto.randomUUID();
-            const note=await deviceNotes.change(ref,()=>({id:ref,title,body:'',account:null,rev:0,dirty:false,updated:Date.now()}));
+            const note=await deviceNotes.change(ref,()=>({id:ref,title,body:kind==='shopping'?DDShop.encode(DDShop.fresh()):'',account:null,rev:0,dirty:false,updated:Date.now()}));
             loadLibrary(id,note);
             studio.fresh(id);
             return true;
@@ -1796,7 +1833,8 @@
         },
         async open(row,beside=false,target=null){
           if(fileBusy) return false;
-          const other=[1,2].find(id=>documents[id]?.library===row.id);
+          const multiple=!!DDShop.read(row.body)&&(beside||target);
+          const other=multiple?null:[1,2].find(id=>documents[id]?.library===row.id);
           const id=other || target || (beside ? 3-activeDocId : activeDocId);
           setFileBusy(true);
           try {
@@ -1829,11 +1867,12 @@
           for(const id of [1,2]){
             const doc=documents[id];
             if(doc?.library===row.id && !doc.writing && !doc.writeError &&
-              ((doc.role??null)!==(row.role??null) || doc.text!==row.body || doc.name!==row.title || JSON.stringify(row.links??null)!==doc.storedLinks)) loadLibrary(id,row);
+              ((doc.role??null)!==(row.role??null) || (doc.badge??null)!==(row.badge??null) || doc.text!==row.body || doc.name!==row.title || JSON.stringify(row.links??null)!==doc.storedLinks)) loadLibrary(id,row);
           }
         },
         exportFile(){
-          const doc=documents[activeDocId];downloadDocument(editors[activeDocId].value.replace(/\n/g,doc.lineEnding),doc.name);
+          const doc=documents[activeDocId];if(window.shopUI?.has(activeDocId))return shopUI.exportText(activeDocId);
+          downloadDocument(editors[activeDocId].value.replace(/\n/g,doc.lineEnding),doc.name);
         },
         async flush(){await Promise.all([1,2].map(id=>documents[id]?.writing));},
         remove(ref){

@@ -21,7 +21,7 @@
     return {
       left, top,
       width: Math.max(0, (viewport?.width || innerWidth) - button.offsetWidth - 8),
-      height: Math.max(0, (viewport?.height || innerHeight) - button.offsetHeight - 8)
+      height: Math.max(0, (viewport?.height || innerHeight) - button.offsetHeight - 8 - (document.body.classList.contains('listActive') ? (document.querySelector('.active-pane .shFoot')?.offsetHeight||0) : 0))
     };
   }
   function paint(left, top, b) {

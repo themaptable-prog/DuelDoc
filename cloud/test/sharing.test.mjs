@@ -173,3 +173,28 @@ test('shared reply anchors survive encrypted writes and invalid ranges leave the
  await assert.rejects(write(3,[{...mark,after:-1}]));
  assert.equal((await read(a)).rev,3);
 });
+test('Worker permits shopper progress and one-offs and denies persistent changes, even offline replays',async t=>{
+ const {a,b,id,add,read,sqlite}=await setup(t);
+ const S=globalThis.DDShop,o=S.fresh();
+ o.items.push(S.item(o,'Milk 2L'),S.item(o,'Bread'));
+ const save=(user,model,base=3,title='Market')=>user.call('put',{id,base,shared:true,title,body:S.encode(model)});
+ await save(a,o,2);
+ await add(b,'shopper');
+ const r=await read(b);assert.equal(r.role,'shopper');assert.ok(r.badge);
+ const [entry]=await b.call('list');assert.ok(entry.shopping);assert.equal(entry.title,'Market');
+ for(const fn of [n=>n.items[0].want=10,n=>n.items[0].name='Change',n=>S.next(n),n=>n.items.pop(),n=>n.items.push(S.item(n,'New')),n=>n.keep=0]){
+   const bad=structuredClone(o);fn(bad);await assert.rejects(save(b,bad));
+ }
+ await assert.rejects(save(b,o,3,'Changed'));
+ const owner=structuredClone(o),shopper=structuredClone(o);
+ S.change(owner.items[0],1,'owner');S.change(shopper.items[1],1,r.badge);
+ await save(a,owner);await assert.rejects(save(b,shopper),/changed/);
+ const wrap=v=>({body:S.encode(v),title:'Market'});
+ const result=S.read(S.merge(wrap(o),wrap(shopper),wrap(owner)).body);
+ result.items.push({...S.item(result,'One'),once:true,by:r.badge});
+ await save(b,result,4);
+ assert.equal(S.totals(S.read((await read(a)).body).items).complete,2);
+ assert.ok(!JSON.stringify(sqlite.prepare('SELECT * FROM share_rooms').all()).includes('Milk 2L'));
+ await a.share('role',{id,badge:r.badge,role:'view'});
+ await assert.rejects(save(b,result,5),/View only/);
+});

@@ -4,7 +4,7 @@
 param([string]$SettingsFile = (Join-Path $PSScriptRoot 'cloud/wrangler.jsonc'),[switch]$Checked)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$false
-$version='2026.12.29.5'
+$version='2026.12.29.6'
 $name='dueldoc-notebook'
 $hostnameDD='notebook.themaptable.com'
 $script:phaseDD='Cloudflare preflight'
@@ -119,6 +119,7 @@ try {
         $script:phaseDD='listing pending migrations'
         Write-Host 'Wrangler will check the migration ledger. Only the DEPLOY step applies pending migrations.'
         Invoke-DDWrangler @('d1','migrations','list','DB','--remote')
+        Write-Host 'Upgrading from v2026.12.29.5 adds 0006_shopping.sql. An empty list is expected if it has already run. Stop if the list or destination is unexpected.'
         Write-Host "Worker $name   Domain $hostnameDD   Version $version" -ForegroundColor Cyan
         Write-Host 'Email unlock lets the Worker retrieve an encrypted copy of the notebook key after email approval. Mailbox access can grant access to enrolled cloud notes.' -ForegroundColor Yellow
         Write-Host 'Existing notebooks stay unchanged until their owners enable email unlock. Save a recovery key and any irreplaceable device copies before updating.'
@@ -162,7 +163,8 @@ try {
             $js=Invoke-WebRequest -Uri "$site/studio.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
             $divider=Invoke-WebRequest -Uri "$site/rail.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
             $sharing=Invoke-WebRequest -Uri "$site/sharing-ui.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
-            if ((Get-DDContent $sharing) -like '*function attachSharing*' -and (Get-DDContent $divider) -like '*function attachDivider*' -and (Get-DDContent $page) -like "*Dual Doc v$version*" -and (Get-DDContent $worker) -like "*$version*" -and (Get-DDContent $js) -like '*function mountStudio*') {
+            $shopping=Invoke-WebRequest -Uri "$site/shop-ui.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
+            if ((Get-DDContent $shopping) -like '*function mountShopping*' -and (Get-DDContent $sharing) -like '*function attachSharing*' -and (Get-DDContent $divider) -like '*function attachDivider*' -and (Get-DDContent $page) -like "*Dual Doc v$version*" -and (Get-DDContent $worker) -like "*$version*" -and (Get-DDContent $js) -like '*function mountStudio*') {
                 Write-Host "Verified $site/   v$version   Editor, Worker and offline release agree. Email unlock is configured." -ForegroundColor Green
                 return
             }
