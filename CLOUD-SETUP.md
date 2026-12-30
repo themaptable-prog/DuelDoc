@@ -1,6 +1,6 @@
-# Publish Dual Doc v2026.12.29.6
+# Publish Dual Doc v2026.12.30.1
 
-This release updates the branded editor, the Worker and the existing D1 database. [RepoDeck](https://themaptable-prog.github.io/RepoDeck) keeps its link to [GitHub Pages](https://themaptable-prog.github.io/DuelDoc/). Pages still redirects in the same tab to [the installed app’s home](https://notebook.themaptable.com/). Install and update only from the branded address.
+This release updates the branded editor, the Worker assets and offline cache. [RepoDeck](https://themaptable-prog.github.io/RepoDeck) keeps its link to [GitHub Pages](https://themaptable-prog.github.io/DuelDoc/). Pages still redirects in the same tab to [the installed app’s home](https://notebook.themaptable.com/). Install and update only from the branded address.
 
 Read **Protect existing notes** and then follow **Publish from PowerShell** below. Keep existing Chrome data, the Cloudflare account, database, Gmail authorisation and Worker secrets. No new domain, mailbox or RepoDeck entry is needed.
 
@@ -24,7 +24,7 @@ If email unlock is already enabled, no setup is needed. Otherwise, after updatin
 
 ## Publish from PowerShell
 
-From v2026.12.29.5, expect one new migration, `0006_shopping.sql`. It adds a flag for the restricted Shopper role to the existing membership table. No existing note is converted. Before deployment, verify your backup of the existing D1 database and save outstanding device edits. Update **every installed editor** before using shared lists. Older versions cannot render the structured list format.
+From v2026.12.29.6 there are no new D1 migrations. An older installation may still need `0006_shopping.sql`. It adds a flag for the restricted Shopper role to the existing membership table. No existing note is converted. Before deployment, verify your backup of the existing D1 database and save outstanding device edits. Update **every installed editor** before using shared lists. Older versions cannot render the structured list format.
 
 1. Save outstanding local changes first. Extract the ZIP over your existing DuelDoc checkout, keeping your private `cloud/wrangler.jsonc`. The archive has no private configuration or Git history.
 2. Review the included publisher and run these commands with PowerShell 7.2 or later and Node.js 24 or later.
@@ -36,7 +36,7 @@ Unblock-File -LiteralPath .\Publish-Notebook.ps1
 ```
 
 3. The publisher runs local tests, verifies the existing Cloudflare account and D1 database, and checks the pending migration list. Use **LOGIN** if Wrangler needs browser sign-in. Pick the account owning the existing notebook. **CONFIG** is offered only when the private configuration is missing. Never commit that file.
-4. Verify the Worker name, domain and dry run. Confirm the pending list matches your installation. On a rerun after the migration succeeded, an empty list is expected. Press Enter to stop if anything is unexpected. Type **DEPLOY** to apply the pending migrations and publish. Verify [the version endpoint](https://notebook.themaptable.com/api/version) returns `2026.12.29.6`.
+4. Verify the Worker name, domain and dry run. Confirm the pending list matches your installation. On a rerun after the migration succeeded, an empty list is expected. Press Enter to stop if anything is unexpected. Type **DEPLOY** to apply the pending migrations and publish. Verify [the version endpoint](https://notebook.themaptable.com/api/version) returns `2026.12.30.1`.
 5. Verify a saved note in [the branded editor](https://notebook.themaptable.com/). Commit the public changes and push through LayAider for GitHub Pages. For an installed copy, open **Appearance and app settings → Check for updates** and restart once it offers the new version. Keep site data intact.
 
 ## Shopping lists
@@ -48,15 +48,33 @@ Open **Notebook → New note → Document type → Shopping list**. Text remains
 - The top-left icon cycles Use, Edit and Lock. Edit is preparation mode. It includes items outside this trip and exposes schedules, categories and reordering. Lock prevents changes while browsing. Use lets you collect, add, snooze and make quick changes. Hold an item name to edit inline and tap outside to save. Viewers are always locked.
 - Type a name at the bottom and press Enter. Entering `3L milk` means one carton. Paste multiple lines to add several items. Tap a category suggestion to override the highlighted choice. Previous assignments and product suggestions are kept per list. The bundled word list works locally. Category identifiers are stable, so updates can add vocabulary without overwriting renamed or deleted groups. For future updates, append new built-in categories and retain the order of existing IDs.
 - Tap the circle to collect the full target. A partial fill means some have been collected. A filled circle means complete. Tap it again to reverse. Tap the number to collect one more, including overcollection. Hold it for exact entry and switch to the target if needed.
-- Drag the number up or down to adjust collected quantity. If the drag starts at zero and goes down, it changes the target instead. Reverse during that gesture to reduce the target. Move left in 48-pixel steps while dragging vertically to multiply further increments by 10, 100 or 1,000. The scale has no tick marks. Reverse direction or hide the multiplier in Preferences. The target minimum is one. Drag increments can be set per list or item. Pack sizes stay in the name.
-- Tap Categories or Tags to regroup. Tap the totals to filter, search, switch store, select several stores, choose a sort order, expand or collapse all or reset the view. The category header stays at the top while scrolling. Tap it to fold it. Its **•••** menu can override the list's completion filter and snooze outstanding items. Custom order is retained across alphabetical sorts. In Edit, drag a group handle or use Earlier and Later. Reordering categories with one store selected saves a walking order for that store.
-- Tap the shopping settings icon for list options. Store tags can be permanent, temporary or empty. To apply one across many items, open **Store tags**, choose permanent if needed, select the store, tap names, then tap Done on the tag chip. Untagged means there is no effective store. It can be included in every store filter. A multi-store item counts once in the total. When one of its entries is checked, all views update.
+- Drag the number up or down to adjust collected quantity. If the drag starts at zero and goes down, it changes the target instead. Reverse during that gesture to reduce the target. The full-height rail defaults to ten steps per phone screen. It stops at the edge. Move left for ×10, ×100 or ×1,000, then back towards the starting column to fine-tune. Horizontal movement alone preserves the current number. For a left-side quantity, move right instead. Use **Shopping options → Controls & display** for sensitivity, direction, multiplier visibility and completion delay. The target minimum is one. Drag increments can be set per list or item. Pack sizes stay in the name.
+- Tap Categories or Tags to regroup. Tap the totals to filter, search, switch store, select several stores, choose a sort order, expand or collapse all or reset the view. The category header stays at the top while scrolling. Tap it to fold it. Its **•••** menu can override the list's completion filter and snooze outstanding items. Custom order is retained across alphabetical sorts. In Edit, hold a heading and drag it in Custom order or use Earlier and Later. Reordering categories with one store selected saves a walking order for that store.
+- Use the floating menu for **Store tags**, **Categories**, **Previous trips**, **Same list beside** and **Shopping options**. The main cog controls the app. In an item form, **Done** saves and **Cancel** discards the form. Category suggestions scroll vertically above the input. Pin a category there or pin a store from its heading menu for successive additions. Tap the pinned chip to release it.
+- Hold a heading to assign its category or tag. In Edit, release without dragging. Alternatively, choose **Assign items** in the floating menu and select rows first. A chevron shows existing membership. A tick shows your selection. Tap the destination to change it or choose add, remove or replace for tags. Select a heading for a whole group. Search, select visible items or invert visible selections. Hidden selections still count towards Apply. **Cancel** drops the batch. **Apply** saves one undoable action. Usual stores replace the trip override. Untagged clears assignments for the chosen scope.
+
+### Undo recent changes
+
+Tap Undo once for the latest action. Hold it for half a second, use Shift+Enter when focused or choose **Recent changes**. The panel starts at one minute. Drag down for a longer window or choose 10 seconds, 1 minute, 5 minutes or 1 hour. Each shortcut shows its action count. Tap a specific change to select it and everything newer. Check the highlighted rows. **Done** closes without changing anything. Tap **Undo** and confirm to apply. **Redo** restores that selection together until a new edit clears redo. A drag, pasted list or bulk assignment counts as one action.
+
+The review covers the current document. Shopping actions are stored with the encrypted local copy and survive reopening. The device journal is excluded from uploads. The resulting document changes sync as usual. History is limited to the last 24 hours, up to 200 actions by default and 1 MiB per list, pruned on use. The action limit is adjustable in **Controls & display**. Clearing browser storage removes device history. The journal is separate from previous trips, and may retain recently deleted content until pruned. Filters, settings for this browser, document titles and account changes are outside this history.
+
+Another shopper’s unrelated purchases are kept. If an affected item or setting has since changed, the app blocks that rollback. Try a shorter window or review the latest list first. A conflicting offline sync can go to **Review**. Restricted shoppers cannot undo actions that require editor access, including deleting one-off items. An undone timed reset waits for manual review before restarting the same trip.
+
+Plain text uses its current editing session, up to 150 undo steps. A continuous run of typing may count as a single action. Paired reply changes require ordinary one-step Undo so both documents stay together.
+
+### Quick check after publishing
+
+1. Create a device shopping list and add three items. Collect two, then hold Undo. Tap the older collection and check the two selected rows. Cancel once. Confirm on the second attempt, then tap Redo.
+2. Reopen offline and verify that Recent changes still shows the list edits. Try a quantity drag, switch scales and return for fine adjustment.
+3. Open **Same list beside**. Apply a category to several items. Check both panes and reverse the batch once. Check that filters remain independent.
+4. On a disposable shared list, collect different items on two devices. Let sync finish, then undo one device’s purchase. Verify the other item stays collected.
 
 ### Preparing and restoring trips
 
 In Edit, tap a name for its schedule. Set the starting date and interval in days for a calendar schedule, days since purchase for a purchase schedule, or every N trips. Choose the recurring quantity. You can include an item early. In the totals menu, **Everything**, **Scheduled**, **Unscheduled** and **Snoozed** help review the trip. Snoozing skips this trip and brings the item back next trip. Inactive items never contribute to active totals.
 
-Choose **Shopping options → Prepare list → Shopping options → Trip settings & reset**. Start a trip manually or choose a reset interval in hours. Zero is manual. The app checks on open, return and periodically while visible. Unfinished trips wait for confirmation unless automatic reset is enabled on this device for this list. The app does not need to run overnight. Starting a trip clears collected quantities and temporary store assignments, remembers the last stores and restores the due items. One-offs normally disappear. You can carry outstanding items forward.
+Choose **Shopping options → Trip settings & reset**. Start a trip manually or choose a reset interval in hours. Zero is manual. The app checks on open, return and periodically while visible. Unfinished trips wait for confirmation unless automatic reset is enabled on this device for this list. The app does not need to run overnight. Starting a trip clears collected quantities and temporary store assignments, remembers the last stores and restores the due items. One-offs normally disappear. You can carry outstanding items forward.
 
 History defaults to five trips. Choose zero to disable it or up to 50. Oldest records can expire earlier to keep the encrypted document within its 256 KiB limit. Restore a previous trip as a separate device list. The cloud revision history for shared notes is independent of the trip setting.
 
@@ -70,7 +88,7 @@ Sharing an entire shopping list includes its stored trips, learned entries, sche
 
 Different item changes can merge after reconnect. Competing counts may show **Check quantity**. Confirm the physical count before continuing. If the trip changed, use Review to keep a separate copy. The personal acknowledgment option keeps someone else's completed items visible in Remaining until you tap their circle. This action is local to your browser and never reverses their purchase. The short member identifier corresponds to Manage sharing. Membership and the encrypted document sync across devices. Personal layout, acknowledgment and launch preferences stay in this browser.
 
-In **Preferences**, select compact rows, larger circles, quantity placement, a preferred device list on launch or a screen wake lock if supported. An unsaved file draft takes precedence over the launch preference. The optional app badge uses the remaining count of an open preferred list on supported devices. No native widget, push reminder or background trip service is installed.
+In **Shopping options → Controls & display**, select compact rows, larger circles, quantity placement, a preferred device list on launch or a screen wake lock if supported. An unsaved file draft takes precedence over the launch preference. The optional app badge uses the remaining count of an open preferred list on supported devices. No native widget, push reminder or background trip service is installed.
 
 ## Switch documents quickly
 

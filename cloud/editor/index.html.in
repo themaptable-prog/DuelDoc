@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <title>Dual Doc v2026.12.29.6</title>
+  <title>Dual Doc v2026.12.30.1</title>
   <meta name="theme-color" content="#121212">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./favicon.ico">
@@ -459,6 +459,7 @@
   </style>
   <link rel="stylesheet" href="./studio.css">
   <link rel="stylesheet" href="./shop.css">
+<link rel="stylesheet" href="./controls.css">
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
@@ -522,6 +523,10 @@
   <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
   <path d="M3 16h3a2 2 0 0 1 2 2v3" />
   <path d="M16 21v-3a2 2 0 0 1 2-2h3" /></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 6h4m6 0h8M3 18h9m6 0h3"/><circle cx="10" cy="6" r="3"/><circle cx="15" cy="18" r="3"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18M6 12h12m-9 7h6"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12z"/><circle cx="8" cy="8" r="1"/></symbol>
+<symbol id="i-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
 <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
   <circle cx="12" cy="12" r="3" /></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" />
@@ -875,6 +880,8 @@
   <script src="./blocks.js"></script>
   <script src="./rail.js"></script>
   <script src="./shopping.js"></script>
+  <script src="./controls.js"></script>
+  <script src="./recent.js"></script>
   <script src="./shop-ui.js"></script>
   <script src="./studio.js"></script>
   <script src="./floating.js" defer></script>
@@ -1144,7 +1151,7 @@
               const row=await deviceNotes.get(ref);
               if(row) loadLibrary(offset+1,row);
             }
-          } catch(error){alert('Could not restore device notes: '+error.message);}
+          } catch(error){DDControls.alert('Could not restore device notes: '+error.message);}
           finally {app.inert=false;}
         }
         restoreView();
@@ -1381,12 +1388,12 @@
           `Once you’ve saved the download for “${doc.name}”, you can replace this draft.`, 'Replace') === 'discard';
       }
 
-      function useDocument(id, name, text, lineEnding = '\n', handle = null, copyOnly = false, library = null, links = null, role = null, badge = null) {
+      function useDocument(id, name, text, lineEnding = '\n', handle = null, copyOnly = false, library = null, links = null, role = null, badge = null, recent = null) {
         const refreshing = !!library && documents[id]?.library === library;
         const field = editors[id];
         const caret = refreshing && [field.selectionStart, field.selectionEnd, field.selectionDirection];
         const top = field.scrollTop, left = field.scrollLeft;
-        documents[id] = { name, text, savedName: name, savedText: text, copyOnly, lineEnding, handle, library, role, badge, links, storedLinks:JSON.stringify(links), storedName:name,storedText:text };
+        documents[id] = { name, text, savedName: name, savedText: text, copyOnly, lineEnding, handle, library, role, badge, recent, links, storedLinks:JSON.stringify(links), storedName:name,storedText:text };
         replaceEditorText(id, text);
         if (refreshing) {
           field.setSelectionRange(...caret);
@@ -1441,7 +1448,7 @@
             source = await readOpenedText(file);
           }
         } catch {
-          alert('Dual Doc could not read this file as UTF-8 text. Export it as plain text, then open that copy.');
+          DDControls.alert('Dual Doc could not read this file as UTF-8 text. Export it as plain text, then open that copy.');
           return;
         }
 
@@ -1466,7 +1473,7 @@
             if (error.name === 'AbortError') return;
             useStandardFileChooser = true;
             if (navigator.userActivation?.isActive === false) {
-              alert('Press Open again to use the standard file chooser.');
+              DDControls.alert('Press Open again to use the standard file chooser.');
               return;
             }
           } finally {
@@ -1511,7 +1518,7 @@
         const doc = documents[id];
         if(doc.library){
           await doc.writing;
-          if(doc.writeError){alert(doc.writeError);return 'cancelled';}
+          if(doc.writeError){DDControls.alert(doc.writeError);return 'cancelled';}
           window.dispatchEvent(new CustomEvent('notebook-save',{detail:doc.library}));
           return 'saved';
         }
@@ -1546,7 +1553,7 @@
           }
         } catch (error) {
           if (error.name === 'AbortError') return 'cancelled';
-          alert('Could not save directly to the file. A download will be offered instead.');
+          DDControls.alert('Could not save directly to the file. A download will be offered instead.');
         }
 
         downloadDocument(fileText, name);
@@ -1782,11 +1789,11 @@
       navEnd.addEventListener('click', () => moveCursor('end'));
 
       function loadLibrary(id,row){
-        useDocument(id,row.title,row.body,'\n',null,false,row.id,row.links??null,row.role??null,row.badge??null);
+        useDocument(id,row.title,row.body,'\n',null,false,row.id,row.links??null,row.role??null,row.badge??null,row.recent??null);
       }
       function queueDeviceEdit(id,doc){
         if(doc.role==='view')return;
-        const title=doc.name, body=doc.text;
+        const title=doc.name, body=doc.text, recent=doc.recent, rolling=doc.rolling;
         const sibling=documents[3-id];
         if(doc.library && doc.library===sibling?.library && body.startsWith(DDShop.prefix) && sibling.text===body){
           sibling.name=sibling.storedName=sibling.savedName=title;
@@ -1800,13 +1807,13 @@
           const written=await deviceNotes.change(doc.library,row=>{
             if(!row || row.role==='view' || row.title!==doc.storedName || row.body!==doc.storedText || JSON.stringify(row.links??null)!==doc.storedLinks)
               throw Error('This device copy changed in another tab. Use Notebook → Keep active document on device to save a separate copy.');
-            return {...row,title,body,links,dirty:true,updated:Date.now()};
+            return {...row,title,body,links,recent:body.startsWith(DDShop.prefix)?recent:null,rollback:!!rolling||row.rollback,dirty:true,updated:Date.now()};
           });
           doc.storedLinks=meta;doc.storedName=title;doc.storedText=body;doc.savedName=title;doc.savedText=body;
           doc.writeError=null;
           window.dispatchEvent(new CustomEvent('notebook-edited',{detail:{linked:!!written.account}}));
         }).catch(error=>{
-          if(!doc.writeError) alert(error.message);
+          if(!doc.writeError) DDControls.alert(error.message);
           doc.writeError=error.message;
         }).finally(()=>{if(--doc.pendingWrites===0) doc.writing=null;});
       }

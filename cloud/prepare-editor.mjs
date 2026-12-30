@@ -6,7 +6,7 @@ await mkdir(site,{recursive:true});
 await cp(new URL('public/',here),site,{recursive:true});
 await cp(new URL('public/index.html',here),new URL('account.html',site));
 const root=new URL('../',here);
-const files=['studio.css','shop-ui.js','shop.css','rail.js', 'studio.js','history.js','note-index.js','device-notes.js','floating.js','notebook-launch.js','qr.js','QR-LICENSE.txt','sharing-ui.js','offline.js',
+const files=['studio.css','shop-ui.js','recent.js','shop.css','rail.js', 'studio.js','history.js','note-index.js','device-notes.js','floating.js','notebook-launch.js','qr.js','QR-LICENSE.txt','sharing-ui.js','offline.js',
   'blocks.js', 'DualDoc.png', 'favicon.ico', 'apple-touch-icon.png', 'maskable-192.png', 'maskable-512.png', 'icon-16.png', 'icon-32.png', 'icon-48.png', 'icon-192.png','icon-512.png','notebook-url.json'];
 for(const name of files) await cp(new URL(name,root),new URL(name,site));
 const templates=new URL('editor/',here);

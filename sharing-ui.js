@@ -75,7 +75,7 @@ window.attachSharing=function attachSharing(api){
     const name=input(p.name),policy=select([['known','Codes and existing collaborators'],['codes','Temporary codes only'],['any','Anyone with my ID'],['off','Nobody']],p.policy);
     const requests=select([['yes','Allow requests'],['no','Disable requests']],p.requests?'yes':'no');
     async function save(reset){
-      if(reset&&!confirm('Replace your sharing ID? The old ID and current receive code will stop working.'))return;
+      if(reset&&!await DDControls.confirm('Replace your sharing ID? The old ID and current receive code will stop working.'))return;
       await share('settings',{name:name.value,policy:policy.value,requests:requests.value==='yes',reset});
       await profile();say('Saved. Previous receive codes are invalid.');
     }
@@ -118,8 +118,8 @@ window.attachSharing=function attachSharing(api){
         text('Expires '+time(entry.expires)));
       if(request)card.append(field('Allow',role));
       const decide=async what=>{
-        if(what==='accept'&&transfer&&!confirm('Accept ownership and reset the access list as shown?'))return;
-        if(what==='report'&&!confirm('Block this person and record an abuse report for the operator? No note text is included.'))return;
+        if(what==='accept'&&transfer&&!await DDControls.confirm('Accept ownership and reset the access list as shown?'))return;
+        if(what==='report'&&!await DDControls.confirm('Block this person and record an abuse report for the operator? No note text is included.'))return;
         await share(what,{...args,...(request&&what==='accept'?{role:role.value}:{})});
         if(entry.secret)incoming='';
         if(what==='accept'){close();await api.synchronize();api.tell('Access updated. Open Shared to find your notes.')}
@@ -138,7 +138,7 @@ window.attachSharing=function attachSharing(api){
     }
   }
   async function request(id){
-    if(!confirm('Ask the current owner to restore access? They will see your sharing identity.'))return;
+    if(!await DDControls.confirm('Ask the current owner to restore access? They will see your sharing identity.'))return;
     await share('request',{id});(sheet.open?say:api.tell)('Request recorded. Only approval will be shown.');
   }
   async function copy(note){
@@ -187,7 +187,7 @@ window.attachSharing=function attachSharing(api){
       say('Invitation created. Only acceptance is visible.');
     },'primary'),heading('Single-use link'),text('Anyone signed in with this link can accept first. Share privately. A link covers only this note.'),
     action('Create link & QR',async()=>{
-      if(!confirm('Anyone with this link could be the first to accept '+roleName[role.value]+' access. Continue?'))return;
+      if(!await DDControls.confirm('Anyone with this link could be the first to accept '+roleName[role.value]+' access. Continue?'))return;
       const result=await share('invite',{id,mode:'link',role:role.value});
       const url=location.origin+'/#invite='+result.secret;
       start('Single-use invitation');body.append(text('Expires '+time(result.expires)+'. Copy now. This link is shown only once.'),tokenCard(url,url),action('Manage access',()=>manage({remote:note})));
@@ -228,19 +228,19 @@ window.attachSharing=function attachSharing(api){
         if(note.shopping&&m.role!=='shopper')card.append(action('Make shopper',()=>modify('role',{badge,role:'shopper'})));
         if(m.role==='shopper')card.append(action('Make viewer',()=>modify('role',{badge,role:'view'})));
         card.append(row(action(m.role!=='edit'?'Allow edits':'Make viewer',()=>modify('role',{badge,role:m.role!=='edit'?'edit':'view'})),
-          action('Remove',()=>confirm('End access for '+label(m)+'? Their offline copy can remain. Earlier shared versions expire when the key changes.')&&modify('remove',{badge}),'danger'),
+          action('Remove',async()=>await DDControls.confirm('End access for '+label(m)+'? Their offline copy can remain. Earlier shared versions expire when the key changes.')&&modify('remove',{badge}),'danger'),
           action('Offer ownership',()=>{
             start('Transfer ownership');const retain=node('input');retain.type='checkbox';
             body.append(heading(label(m)),text('On acceptance, this person will own the note. All other access, previous versions and invitations will end. Offline copies can remain. Verify your email within five minutes before making this offer.'),
               field('Keep me as an editor',retain),action('Offer ownership for 24 hours',async()=>{
-                if(!confirm('Send this ownership offer to '+label(m)+'?'))return;
+                if(!await DDControls.confirm('Send this ownership offer to '+label(m)+'?'))return;
                 await modify('transfer',{badge,retain:retain.checked});say('Offer created. You remain owner until acceptance.');
               },'primary'),action('Back',()=>manage(fresh())));
           })));
       }
       body.append(card);
     }
-    if(!owner)body.append(action('Leave shared note',()=>confirm('Stop receiving updates? A downloaded copy will become private. Shared history will reset for the new access list.')&&modify('leave',{},true),'danger'));
+    if(!owner)body.append(action('Leave shared note',async()=>await DDControls.confirm('Stop receiving updates? A downloaded copy will become private. Shared history will reset for the new access list.')&&modify('leave',{},true),'danger'));
     if(result.offers.length)body.append(heading('Invitations you created'),text('Listed until acceptance, cancellation or expiry. No delivery or dismissal details are provided.'));
     for(const o of result.offers)body.append(group(text((o.kind==='transfer'?'Ownership':o.kind==='link'?'Link':'Invitation')+' · '+roleName[o.role]+' · '+o.id.slice(0,6)),text('Expires '+time(o.expires)),action('Cancel invitation',async()=>{
       await share('cancel',{id:o.id});await manage(fresh());

@@ -425,18 +425,18 @@
       if(latest){
         if(local.dirty && (latest.title!==local.title || latest.body!==local.body || JSON.stringify(latest.links??null)!==JSON.stringify(local.links??null))){
           if(latest.shared && latest.role==='view')return detached(local);
-          const merged=index.reconcile(local.baseCopy,local,latest);
+          const merged=(local.rollback?DDRecent.reconcile:index.reconcile)(local.baseCopy,local,latest);
           if(merged && new TextEncoder().encode(merged.body).length<=256*1024){
             clearTimeout(editTimer);editTimer=setTimeout(()=>synchronize().catch(report),1900);
             return {...local,...merged,...metadata(latest),rev:latest.rev,dirty:true,issue:null};
           }
           return {...local,shared:!!latest.shared,role:latest.role||null,issue:'Conflicting edits · Review both copies'};
         }
-        return {...local,...metadata(latest),title:latest.title,body:latest.body,links:latest.links??null,rev:latest.rev,updated:current.updated*1000 || Date.now(),dirty:false,issue:null};
+        return {...local,...metadata(latest),title:latest.title,body:latest.body,links:latest.links??null,rev:latest.rev,updated:current.updated*1000 || Date.now(),rollback:false,dirty:false,issue:null};
       }
       if(saved){
         const edited=local.title!==note.title || local.body!==note.body || JSON.stringify(local.links??null)!==JSON.stringify(note.links??null);
-        return {...local,...metadata({...note,shared:!!current?.shared,role:current?.role,badge:current?.badge}),rev:saved.rev,dirty:edited,issue:null};
+        return {...local,...metadata({...note,shared:!!current?.shared,role:current?.role,badge:current?.badge}),rev:saved.rev,rollback:edited&&local.rollback,dirty:edited,issue:null};
       }
       if(local.issue)return {...local,issue:null};
     });
@@ -607,7 +607,7 @@
           }));
           if(local.former?.account===owner&&owner&&shares)actions.append(button('Request access again',()=>shares.request(local.former.id)));
           if(local.account)actions.append(button('Stop syncing',async()=>{
-            if(!confirm('Keep this device copy separately? Future edits will stay on this device.'))return;
+            if(!await DDControls.confirm('Keep this device copy separately? Future edits will stay on this device.'))return;
             const saved=await library.change(local.id,n=>n?detached(n):undefined);if(saved)editor.refresh(saved);
             await render();
           }));
@@ -620,19 +620,19 @@
           }));
           if(!local.trashed){
             actions.append(button('Collection',async()=>{
-              const value=prompt('Collection name on this device. Leave blank to remove the label.',local.collection||'');
+              const value=await DDControls.prompt('Collection name on this device. Leave blank to remove the label.',local.collection||'');
               if(value===null)return;
               await library.change(local.id,n=>n?{...n,collection:value.trim().slice(0,60)}:undefined);await render();
             }));
             actions.append(button('Move to trash',async()=>{
-              if(!confirm('Move this device copy to Trash? It can be restored. Linked notes will continue to sync.'))return;
+              if(!await DDControls.confirm('Move this device copy to Trash? It can be restored. Linked notes will continue to sync.'))return;
               await library.change(local.id,n=>n?{...n,trashed:true}:undefined);
               expanded='';await render();
             }));
           }
           const remove=button('Remove from device',async()=>{
             const risk=!local.account?'This is a device-only note.':local.dirty||local.issue?'Any changes only on this device will be lost.':'Your cloud copy is unchanged.';
-            if(!confirm('Remove “'+title+'” from this device? '+risk))return;
+            if(!await DDControls.confirm('Remove “'+title+'” from this device? '+risk))return;
             await editor.flush();
             await library.change(local.id,n=>{
               if(!editor.canRemove(local.id) || n && (n.title!==title || n.body!==local.body || n.account!==local.account || n.rev!==local.rev))
@@ -651,7 +651,7 @@
         if(shares&&local)actions.append(button('Private copy',()=>shares.copy(local)));
         if(cloud && owner && (!cloud.shared||cloud.role==='owner')){
           const del=button('Delete from cloud',async()=>{
-            if(!confirm('Delete “'+cloud.title+'” from your cloud notebook? '+(cloud.shared?'All shared access, invitations and history will end. ':'')+'Downloaded device copies will be retained.'))return;
+            if(!await DDControls.confirm('Delete “'+cloud.title+'” from your cloud notebook? '+(cloud.shared?'All shared access, invitations and history will end. ':'')+'Downloaded device copies will be retained.'))return;
             await call('delete',{id:cloud.id,base:cloud.rev,shared:!!cloud.shared});await synchronize();
           });
           del.disabled=!navigator.onLine;del.classList.add('danger');actions.append(del);

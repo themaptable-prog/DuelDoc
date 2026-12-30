@@ -32,6 +32,10 @@ function createEditorHistory(editor, onChange, readLinks=()=>null, restoreLinks=
         if(oldest.group)for(const h of oldest.group)h.release(oldest.group);
       }
     }
+    const latest=past.at(-1);
+    latest.time=Date.now();
+    const excerpt=t=>t.length>70?t.slice(0,69)+'…':t;
+    latest.lines=group?['Linked reply change']:[latest.edits.map(e=>e.added).join('')?'Entered “'+excerpt(latest.edits.map(e=>e.added).join(''))+'”':'Removed “'+excerpt(latest.edits.map(e=>e.removed).join(''))+'”'];
     const beforeRange=before&&[...before,type];
     compositionStart = false;
     previousType = type;
@@ -88,6 +92,13 @@ function createEditorHistory(editor, onChange, readLinks=()=>null, restoreLinks=
 
   const api={
     travel,
+    recent:()=>past.slice(),
+    rewind(n){
+      if(n<1||n>past.length||past.slice(-n).some(step=>step.group))return;
+      const chosen=past.splice(-n);
+      const step={...chosen[0],edits:chosen.flatMap(x=>x.edits),after:chosen.at(-1).after,toLinks:chosen.at(-1).toLinks,lines:chosen.flatMap(x=>x.lines),time:Date.now()};
+      past.push(step);travel(false);
+    },
     top:redo=>(redo?future:past).at(-1)?.group,
     canUndo: () => past.length > 0,
     canRedo: () => future.length > 0,

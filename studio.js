@@ -685,7 +685,7 @@ function mountStudio(core){
       flipped=false;enabled=true;protectedRef=true;dismissed={};
       core.setFileBusy(false);change('split',1);focus(1);
       window.dispatchEvent(new CustomEvent('notebook-edited',{detail:{linked:false}}));
-    }catch(e){alert('Could not start the reply. '+e.message)}
+    }catch(e){DDControls.alert('Could not start the reply. '+e.message)}
     finally{core.setFileBusy(false);waiting=false}
   }
   async function copy(value){
@@ -709,7 +709,7 @@ function mountStudio(core){
     modal('styling');
   }
   function format(key){
-    if(active().readOnly)return alert('Unlock the reference before editing.');
+    if(active().readOnly)return DDControls.alert('Unlock the reference before editing.');
     if(active().hidden){pad=true;refreshAccess();renderLinks()}
     const t=active(),a=t.selectionStart,b=t.selectionEnd;
     const inline={bold:'**',italic:'_'}[key],prefix={quote:'> ',heading:'## ',list:'- [ ] '}[key];

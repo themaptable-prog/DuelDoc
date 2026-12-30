@@ -33,12 +33,8 @@ body.listOpen :is([data-do=pair],[data-do=mark],[data-do=copyReply],[data-do=loc
 .shCategory .shToggle{display:flex;flex:1;align-items:center;gap:8px;text-align:left;overflow-wrap:anywhere}
 .shToggle strong{flex:1;min-width:0;font-weight:650}
 .shToggle small,.shName small{font:12px/1.3 system-ui,sans-serif;color:var(--muted)}
-.shArrow{width:13px;font-size:18px}
-.shHandle{touch-action:none;cursor:grab}
 .shDrop .shCategory{box-shadow:inset 0 -3px var(--ink)}
 .shItem{padding:1px 6px;min-height:48px}
-.shItem.shTagged{background:var(--tint)}
-.shTagged button:disabled{pointer-events:none}
 .shItem .shCircle{display:grid;place-items:center;flex:none;width:40px;height:44px;background:none}
 .shCircle:before{content:"";width:18px;height:18px;border:1.6px solid var(--ink);border-radius:50%}
 .shCircle[aria-checked=true]:before{background:var(--ink)}
@@ -56,8 +52,8 @@ body.listOpen :is([data-do=pair],[data-do=mark],[data-do=copyReply],[data-do=loc
 .shEmpty{color:var(--muted);font:14px/1.5 system-ui,sans-serif;padding:20px}
 .shEmpty h3{color:var(--text-color);margin-bottom:4px}
 .shEmpty p{margin-top:0}
-.shTrack{position:fixed;z-index:100;background:var(--ink);height:184px;border-radius:5px;width:4px;pointer-events:none;box-shadow:0 1px 7px #0005}
-.shBubble{position:absolute;white-space:nowrap;background:var(--ink);color:var(--bg-color);border-radius:14px;padding:8px 12px;font:600 14px system-ui,sans-serif;box-shadow:0 3px 12px #0005}
+.shTrack{position:fixed;z-index:100;background:var(--ink);height:100dvh;border-radius:5px;width:4px;pointer-events:none;box-shadow:0 1px 7px #0005}
+.shBubble{position:fixed;white-space:nowrap;background:var(--ink);color:var(--bg-color);border-radius:14px;padding:8px 12px;font:600 14px system-ui,sans-serif;box-shadow:0 3px 12px #0005}
 .shopSheet{width:min(490px,96vw);max-width:100vw;max-height:min(88dvh,760px);padding:0;border:1px solid var(--border-color);border-radius:20px;background:var(--surface-color);color:var(--text-color);font:15px/1.4 system-ui,sans-serif;overflow:hidden}
 .shopSheet[open]{display:flex;flex-direction:column}
 .shopSheet::backdrop{background:#08081288}
@@ -90,4 +86,70 @@ body.listOpen :is([data-do=pair],[data-do=mark],[data-do=copyReply],[data-do=loc
 body[data-view=edge]:has(#edgeTab[data-side=right]) .shItem,body[data-view=edge]:has(#edgeTab[data-side=right]) .shCategory{padding-right:23px}
 body[data-view=edge]:has(#edgeTab[data-side=left]) .shItem,body[data-view=edge]:has(#edgeTab[data-side=left]) .shCategory{padding-left:23px}
 body[data-view=edge]:has(#edgeTab[data-side=bottom]) .shFoot{padding-bottom:22px}
-.shPainting button:disabled{pointer-events:none}
+/* Compact list controls */
+.shopping{container-type:size}
+.shHead .shCount{display:flex;align-items:center;justify-content:center;gap:4px;background:var(--tint);border-radius:10px;text-align:center;min-height:34px;padding-inline:5px;color:var(--ink);font-variant-numeric:tabular-nums}
+.shCount .ico{width:15px}
+.shHead :is(.undo,.redo){width:35px;flex:none;touch-action:manipulation}
+.shHead button:disabled,.shopSheet button:disabled{opacity:.37}
+.shHead .shGroup{padding-inline:5px}
+.shToggle[aria-expanded=false] strong{font-weight:500;opacity:.8}
+.shReorder{touch-action:none}
+.shCategory .shHeld{background:var(--tint);box-shadow:inset 3px 0 var(--ink)}
+.shDestination{flex:1;min-width:75px;overflow-wrap:anywhere;text-align:left;background:var(--tint);color:var(--ink)!important}
+.shHead .shPrimary,.shHead .shDestination{padding:6px 9px}
+.shFoot .shHint{font-size:12px;margin:4px;color:var(--muted)}
+.shopping button.shBatch{width:100%;border-radius:0;border-bottom:1px solid var(--border-color);gap:8px;text-align:left}
+.shBatch strong{width:24px;font:24px system-ui,sans-serif;text-align:center;color:var(--ink)}
+.shBatch span:first-of-type{flex:1;overflow-wrap:anywhere}
+.shBatch[aria-pressed=true]{background:var(--tint);box-shadow:inset 3px 0 var(--ink);color:var(--ink)}
+.shBatch svg{width:20px}
+.shSuggestions{width:100%;max-height:min(46dvh,calc(100cqh - 146px));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.shSuggestions:empty{display:none}
+.shSuggestions .shRow{width:100%;gap:4px}
+.shSuggestions button{min-height:40px;padding:6px 10px;overflow-wrap:anywhere;text-align:left}
+.shSuggestions>button,.shSuggestions .shRow button:last-child{flex:1;min-width:0;width:100%;font-size:15px}
+.shSuggestions>button{font-weight:600;color:var(--ink)}
+.shSuggestions .ico{width:16px;height:16px}
+.shSuggestions .shRow+ .shRow{border-top:1px solid var(--border-color)}
+.shTrack{top:0;bottom:0;height:100dvh;background:color-mix(in srgb,var(--ink) 58%,transparent);width:5px;z-index:102}
+.shTrack:after{content:"";display:block;position:absolute;left:50%;top:var(--touch);width:13px;height:13px;transform:translate(-50%,-50%);background:var(--ink);border-radius:50%}
+.shBubble{position:fixed;pointer-events:none;z-index:103;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 14px);min-width:min(42vw,205px);padding:10px 21px;text-align:center;font-variant-numeric:tabular-nums}
+.shBubble[hidden]{display:none}
+.shBubble strong{display:block;font-size:clamp(32px,10vw,56px);line-height:1.08}
+#actions #listCommands{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(108px,100%),1fr));gap:6px}
+#actions #listCommands button{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--surface-color);border:1px solid var(--border-color);border-radius:12px;font-size:12px;line-height:1.24;padding:9px 5px}
+#actions #listCommands.shopTiles button{flex-direction:column}
+#actions #listCommands button:hover{background:var(--tint)}
+#listCommands .ico{width:19px;height:19px}
+.shopSheet select{padding-right:32px;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.shCheck input{appearance:none;border-radius:50%;border:1.5px solid var(--ink);background:none}
+.shCheck input:checked{background:var(--ink);box-shadow:inset 0 0 0 2px var(--surface-color)}
+.shPanel:has(.ddTimeline){gap:7px}
+.shPanel:has(.ddTimeline)>.shRow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.shPanel:has(.ddTimeline)>.shRow button{font-size:12px;padding:6px 2px}
+.shPanel .ddTimeline{display:flex;height:clamp(185px,40dvh,395px);gap:10px}
+.ddSteps{flex:1;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.shopSheet .ddScale[type=range]{appearance:auto;writing-mode:vertical-lr;direction:ltr;touch-action:none;accent-color:var(--ink);width:38px;height:100%;padding:0;flex:none;cursor:ns-resize}
+.ddSteps .ddStep{display:grid;gap:3px;width:100%;margin-bottom:5px;border:1px solid var(--border-color);text-align:left;font-size:14px;background:transparent;color:var(--text-color)}
+.ddStep small{font-size:12px;color:var(--muted)}
+.ddStep[aria-pressed=true]{background:var(--tint);border-color:var(--ink);box-shadow:inset 3px 0 var(--ink)}
+.ddRollback{position:sticky;bottom:0}
+@container(max-width:340px){.shHead{padding:2px 4px;gap:1px}.shHead .shCount{flex-basis:100%;order:3;min-height:29px}.shHead .shGroup{flex:1}.shHead .shChips{order:4}.shToggle small{padding-left:0}}
+@container(max-height:300px){.shSuggestions{max-height:38cqh}.shList{padding-block-end:0}.shHead .shChips{max-height:32px}}
+
+
+@container(max-width:198px){
+ .shHead .shGroup{font-size:11px;padding-inline:1px}
+ .shHead :is(.undo,.redo,.shMode){width:31px}
+}
+@container(max-width:168px){.shHead .shGroup{order:2;flex-basis:100%}.shHead .shMode{margin-right:auto}}
+.shSuggestions .shRow button:last-child{padding-right:55px}
+.shSuggestions .shRow button:first-child{flex:none;width:40px;text-align:center}
+.shSuggestions{padding-bottom:6px}.shFoot:has(.shSuggestions:not(:empty)) .shRow{min-height:40px}
+
+.shHead .undo,[data-do=btnUndo]{-webkit-touch-callout:none;user-select:none;touch-action:manipulation}
+.shFoot .shSuggestions:empty{padding:0}
+.shFoot .shRow button:focus-visible,.shHead button:focus-visible,.shItem:focus-visible,.shItem button:focus-visible,.shopSheet button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.ddReport{font-variant-numeric:tabular-nums}
+.ddStep span{white-space:pre-wrap}

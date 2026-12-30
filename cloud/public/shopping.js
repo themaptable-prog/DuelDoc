@@ -128,11 +128,12 @@ globalThis.DDShop=(()=>{
    const axis=reverse?dy:-dy;
    if(!g.target&&Math.abs(axis)>=7){g.target=!g.got&&axis<0?'want':'got';g.anchor=0;g.value=g[g.target];g.factor=1}
    if(!g.target)return;
-   const factor=10**Math.min(3,Math.max(0,Math.floor(-dx/48)));
+   const pixels=g.pixels||13;
+   const factor=10**Math.min(3,Math.max(0,Math.floor(-dx/(g.band||48))));
    if(factor!==g.factor){g.anchor=g.previous??0;g.factor=factor}
-   const n=Math.trunc((axis-g.anchor)/13);
+   const n=Math.trunc((axis-g.anchor)/pixels);
    g.value=Math.max(g.target==='want'?1:0,Math.min(99999999,g.value+n*g.step*factor*(g.target==='want'?-1:1)));
-   g.anchor+=n*13;g.previous=axis;
+   g.anchor+=n*pixels;g.previous=axis;
    return g.value;
  }
  function tripCopy(o){

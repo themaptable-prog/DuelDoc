@@ -424,7 +424,7 @@ async function listDevices() {
     const print=await fingerprint(pair);
     const button=document.createElement('button');button.className='device-code';button.textContent=print;
     button.onclick=()=>run(async()=>{
-      if(!confirm('Share this notebook with the device displaying '+print+'?')) return;
+      if(!await DDControls.confirm('Share this notebook with the device displaying '+print+'?')) return;
       try {
         const box=await envelopeFor(pair,account,sharedCode);
         await vaultApi('pair/deliver','POST',{id:pair.id,pub:pair.pub,box});
@@ -453,7 +453,7 @@ async function forget() {
   catch {return false;}
 }
 action('lock','click',async()=>{
-  if(!confirm(emailEnabled?'Lock this notebook and forget the saved key? You can sign in again by email.':'Locking removes the key from this browser. Continue only if you have another trusted device or your recovery key.'))return;
+  if(!await DDControls.confirm(emailEnabled?'Lock this notebook and forget the saved key? You can sign in again by email.':'Locking removes the key from this browser. Continue only if you have another trusted device or your recovery key.'))return;
   await vaultApi('email/lock','POST',{});
   freshEmail=false;
   const forgotten=await forget();clearSecrets({locked:true});showUnlock();
@@ -493,7 +493,7 @@ el('backup').onclick=()=>{
 el('backupDialog').addEventListener('close',hideBackup);
 el('retry').onclick=checkSession;
 el('support').onclick=()=>{
-  const text=['Dual Doc 2026.12.29.6',window.parent!==window?'Editor panel':'Account window',navigator.onLine?'Online':'Offline',
+  const text=['Dual Doc 2026.12.30.1',window.parent!==window?'Editor panel':'Account window',navigator.onLine?'Online':'Offline',
     location.origin,'Screen '+(view==='workspace'?'account':view),'Last issue '+errorCategory,'Email unlock '+(account?(emailEnabled?'on':'off'):'unknown'),
     'Approval '+(freshEmail?'received':view==='pending'?'pending':incoming?'backup pairing':'idle'),
     'Key '+(key?'unlocked':'locked')].join(' · ');
