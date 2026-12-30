@@ -11,6 +11,16 @@
   const dateFormat=new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short',year:'numeric'});
   const clock=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
   let url=hosted?new URL(location.origin):null, peer=null, nonce='', owner=null, remote=[], syncing=null;
+  window.productRequest=async payload=>{
+    if(!hosted||!owner)throw Error('Sign in to Notebook to use background search.');
+    const account=owner,version=session;
+    const response=await fetch('/api/products',{method:'POST',cache:'no-store',credentials:'same-origin',redirect:'error',referrerPolicy:'no-referrer',
+      headers:{'Content-Type':'application/json','X-Notebook-Account':account},body:JSON.stringify(payload)});
+    if(version!==session||account!==owner)throw Error('Account changed. Reopen search.');
+    const data=await response.json();
+    if(!response.ok)throw Object.assign(Error(data.error||'Unable to check search.'),{rejected:true,status:response.status});
+    return data;
+  };
   let greeting, timeout, retryTimer, expiry, loading=false, ready=false, notice='', reconnect=false;
   let lastAccount=null, session=0, deviceRows=[], configPromise;
   let quick=false,target=null,accountWanted=false;

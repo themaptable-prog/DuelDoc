@@ -11,7 +11,7 @@
     "binding": "DB", "database_name": "dueldoc-notebook",
     "database_id": "YOUR_EXISTING_D1_DATABASE_ID", "migrations_dir": "migrations"
   }],
-  "triggers": { "crons": ["17 * * * *"] },
+  "triggers": { "crons": ["17 * * * *","* * * * *"] },
   "observability": { "enabled": false },
   "vars": { "EDITOR_ORIGIN": "https://themaptable-prog.github.io" }
 }

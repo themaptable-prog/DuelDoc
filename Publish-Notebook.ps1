@@ -4,7 +4,7 @@
 param([string]$SettingsFile = (Join-Path $PSScriptRoot 'cloud/wrangler.jsonc'),[switch]$Checked)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$false
-$version='2026.12.30.1'
+$version='2026.12.30.2'
 $name='dueldoc-notebook'
 $hostnameDD='notebook.themaptable.com'
 $script:phaseDD='Cloudflare preflight'
@@ -101,10 +101,20 @@ try {
         Confirm-DDAction CONFIG 'cloud/wrangler.jsonc is missing. Create a private ignored file using the verified existing D1 database and the project template. This does not create any Cloudflare resources.'
         [IO.File]::WriteAllText($privatePath,($cfg|ConvertTo-Json -Depth 50))
     }
+    $enableSearch=$false
+    $cfg.vars['PRODUCT_SEARCH_MODE']='off'
+    if ($secretNames -cnotcontains 'TAVILY_API_KEY'){
+        Write-Host 'Optional search sends user-approved product terms and retailer domains to Tavily. No recurring searches. Manual prices, links and scanning always work.'
+        Write-Host 'LIGHT enables limited keyless trials (12 combinations per search). SEARCH configures your own Tavily key after publishing for regular use. Provider quotas and pricing apply.'
+        $answer=(Read-Host 'Type LIGHT, SEARCH, or press Enter to keep online product search off').Trim().ToUpperInvariant()
+        if ($answer -eq 'LIGHT') { $cfg.vars['PRODUCT_SEARCH_MODE']='light' }
+        elseif ($answer -eq 'SEARCH') { $enableSearch=$true }
+        elseif ($answer) { throw 'Unknown selection. Run again with LIGHT, SEARCH or Enter.' }
+    } else {Write-Host 'Using the existing Tavily search key. Searches run only when started by a user.'}
     $script:phaseDD='preparing the isolated Worker deployment'
     [void][IO.Directory]::CreateDirectory($work)
     # Only ship reviewed application assets. Never upload additional local files.
-    foreach($item in @('worker.mjs','sharing.mjs','gmail.mjs','migrations','public','prepare-editor.mjs')) {
+    foreach($item in @('worker.mjs','products.mjs','sharing.mjs','gmail.mjs','migrations','public','prepare-editor.mjs')) {
         Copy-Item -LiteralPath $item -Destination $work -Recurse
     }
     & node prepare-editor.mjs
@@ -119,7 +129,7 @@ try {
         $script:phaseDD='listing pending migrations'
         Write-Host 'Wrangler will check the migration ledger. Only the DEPLOY step applies pending migrations.'
         Invoke-DDWrangler @('d1','migrations','list','DB','--remote')
-        Write-Host 'Upgrading from v2026.12.29.6 requires no new migrations. An empty list is expected. Stop if the list or destination is unexpected.'
+        Write-Host 'From v2026.12.30.1 expect only 0007_product_search.sql, or no migrations on a rerun. Stop if the list or destination is unexpected.'
         Write-Host "Worker $name   Domain $hostnameDD   Version $version" -ForegroundColor Cyan
         Write-Host 'Email unlock lets the Worker retrieve an encrypted copy of the notebook key after email approval. Mailbox access can grant access to enrolled cloud notes.' -ForegroundColor Yellow
         Write-Host 'Existing notebooks stay unchanged until their owners enable email unlock. Save a recovery key and any irreplaceable device copies before updating.'
@@ -149,6 +159,13 @@ try {
         $script:phaseDD='deploying the Worker'
         Invoke-DDWrangler @('deploy','--no-autoconfig','--keep-vars')
         $deployed=$true
+        if ($enableSearch) {
+            $script:phaseDD='optional product search'
+            Write-Host 'Paste only a Tavily API key in the private prompt. Do not use your Cloudflare, Gmail or notebook credentials.'
+            Remove-Item Env:CI -ErrorAction SilentlyContinue
+            Invoke-DDWrangler @('secret','put','TAVILY_API_KEY','--name',$name)
+            $env:CI='true'
+        }
     } finally {Pop-Location}
     $script:phaseDD='verifying the branded site'
     $site="https://$hostnameDD"
@@ -166,7 +183,8 @@ try {
             $shopping=Invoke-WebRequest -Uri "$site/shop-ui.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
             $recent=Invoke-WebRequest -Uri "$site/recent.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
             $controls=Invoke-WebRequest -Uri "$site/controls.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
-            if ((Get-DDContent $recent) -like '*globalThis.DDRecent*' -and (Get-DDContent $controls) -like '*globalThis.DDControls*' -and (Get-DDContent $shopping) -like '*function reviewTime*'  -and (Get-DDContent $sharing) -like '*function attachSharing*' -and (Get-DDContent $divider) -like '*function attachDivider*' -and (Get-DDContent $page) -like "*Dual Doc v$version*" -and (Get-DDContent $worker) -like "*$version*" -and (Get-DDContent $js) -like '*function mountStudio*') {
+            $products=Invoke-WebRequest -Uri "$site/sourcing.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
+            if ((Get-DDContent $products) -like '*function mountSourcing*' -and (Get-DDContent $recent) -like '*globalThis.DDRecent*' -and (Get-DDContent $controls) -like '*globalThis.DDControls*' -and (Get-DDContent $shopping) -like '*function reviewTime*'  -and (Get-DDContent $sharing) -like '*function attachSharing*' -and (Get-DDContent $divider) -like '*function attachDivider*' -and (Get-DDContent $page) -like "*Dual Doc v$version*" -and (Get-DDContent $worker) -like "*$version*" -and (Get-DDContent $js) -like '*function mountStudio*') {
                 Write-Host "Verified $site/   v$version   Editor, Worker and offline release agree. Email unlock is configured." -ForegroundColor Green
                 return
             }

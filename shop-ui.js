@@ -39,7 +39,7 @@ function mountShopping(core,toast){
  const sheet=node('dialog','shopSheet');sheet.id='shopSheet';sheet.setAttribute('aria-labelledby','shopHeading');
  const shTitle=node('h2');shTitle.id='shopHeading';
  const close=()=>sheet.close(),msg=node('div','shWarn'),panel=node('div','shPanel');
- const doneButton=btn('Done',close,'shPrimary'),back=btn('Back',goBack),parents=[];
+ const doneButton=btn('Done',close,'shPrimary'),back=btn('Back',()=>dismiss()),parents=[];
  let dirty=false;
  function goBack(){
    const parent=parents.pop();if(!parent)return close();
@@ -79,7 +79,10 @@ function mountShopping(core,toast){
  const edit=p=>p.v.mode==='edit'&&!locked(p.id)&&!isShopper(p);
  function saveView(p){if(p.bulk)return;set(p.key+'-'+p.id,p.v)}
  function redraw(p){saveView(p);p.signature=null;render()}
- const R=DDRecent;
+ const R=DDRecent,M=S.market;
+ const sourcing=mountSourcing({S,doc,node,btn,ib,row,label,input,number,select,check,hint,heading,show,sheet,close,safe,
+   commit,mutate,locked,isShopper,mine,today,settings,pref,toast,redraw,slots,get,set,
+   saveWith:fn=>doneButton.onclick=safe(fn),suppress:()=>{consumeRelease=true},scope,startBulk,groupOptions,itemOptions,filterSheet,remember,pendingAck});
  function history(p){
    const d=doc(p.id);
    if(!d.recent)d.recent={undo:[],redo:[]};
@@ -227,7 +230,8 @@ function mountShopping(core,toast){
  }
  for(const b of document.querySelectorAll('[data-do=btnUndo]'))bindHold(b,()=>core.active);
  function mutate(p,o,i,fn){commit(p,o,n=>fn(n.items.find(x=>x.id===i.id),n))}
- function collect(p,o,i,value){
+ function collect(p,o,i,value,id=''){
+   if(id&&value>i.got&&(M.unavailable(i,id)||M.pick(i,id).limit!=null&&M.pick(i,id).got+value-i.got>M.pick(i,id).limit))throw Error('Check availability or change stock in Prices & stores.');
    if(value>=i.want&&!S.done(i)&&settings.delay!==0){
      p.grace??=new Map();
      const token=setTimeout(()=>{
@@ -237,7 +241,7 @@ function mountShopping(core,toast){
      },settings.delay??1200);
      p.grace.set(i.id,token);
    }
-   mutate(p,o,i,x=>S.change(x,value,mine(p),today()));
+   mutate(p,o,i,x=>M.adjust(x,value,id,mine(p),today()));
  }
  function remember(p,i){
    const k='seen:'+p.key+':'+mine(p),seen=get(k,{});
@@ -253,7 +257,7 @@ function mountShopping(core,toast){
  const schedules=[['','This trip'],['any','Everything'],['due','Scheduled'],['later','Unscheduled'],['skip','Snoozed'],['always','Every trip']];
  const orders=[['custom','Custom order'],['az','A–Z'],['za','Z–A'],['left','Remaining first']];
  const tagsFor=o=>[{id:'-',name:'Untagged'},...o.stores],catFor=o=>[...o.cats,{id:'',name:'Uncategorised'}];
- function tagged(i,t){return !t||(t==='-'?!S.tags(i).length:S.tags(i).includes(t))}
+ function tagged(i,t){return !t||(t==='-'?!S.tags(i).length:S.tags(i).includes(t)||sourcing.routeTag(i,t))}
  function scope(p,i){
    const v=p.v;
    const s=({any:true,due:i.due&&!i.skip,later:!i.due,skip:i.skip,always:!i.schedule})[v.schedule]??S.active(i);
@@ -324,6 +328,7 @@ function mountShopping(core,toast){
      if(p[k]!==undefined)chips.append(btn('Pinned · '+a.find(t=>t.id===p[k])?.name+' ×',()=>{delete p[k];redraw(p)}));
    }
    if(p.q)chips.append(btn('Find “'+p.q+'” ×',()=>{p.q='';redraw(p)}));
+   sourcing.header(p,chips);
    if(chips.childElementCount)head.append(chips);
    abandon?.();renderItems(p);foot.replaceChildren();
    if(!locked(p.id)){
@@ -385,9 +390,9 @@ function mountShopping(core,toast){
      toggle.setAttribute('aria-expanded',String(!v.fold[g.k]));
      toggle.append(node('strong','',g.name),node('small','',g.pending+' left · '+g.complete+' done'));
      head.append(toggle);
-     if(!p.bulk){bindHeading(toggle,p,o,g);head.append(btn('•••',()=>groupOptions(p,g),'shMore','Options for '+g.name))}
+     if(!p.bulk){bindHeading(toggle,p,o,g);sourcing.swipe(toggle,p,v.group==='cat'?'category':'store',g,v.group==='tag'&&g.id!=='-'?g.id:'');head.append(btn('•••',()=>groupOptions(p,g),'shMore','Options for '+g.name))}
      section.append(head);
-     if(!v.fold[g.k]||p.bulk)for(const i of g.shown)section.append(p.bulk?bulkRow(p,i):itemRow(p,o,i));
+     if(!v.fold[g.k]||p.bulk)for(const i of g.shown)section.append(p.bulk?bulkRow(p,i):itemRow(p,o,i,v.group==='tag'?g.id:''));
      list.append(section);
    }
    if(!blocks.length||!blocks.some(g=>g.shown.length)){
@@ -398,26 +403,34 @@ function mountShopping(core,toast){
    }
    list.scrollTop=old;
  }
- function itemRow(p,o,i){
+ function itemRow(p,o,i,group){
+   const id=sourcing.here(p,i,group),local=id&&sourcing.localCount(i,id);
    const item=node('div','shItem'),ack=pendingAck(p,i),complete=S.done(i),off=!S.active(i),lock=locked(p.id);
    item.classList.toggle('shDone',complete);item.classList.toggle('shAck',ack);item.classList.toggle('shOff',off);
    const circle=btn('',()=>{
      if(ack)return remember(p,i);
      if(off)return mutate(p,o,i,x=>{x.skip=false;x.due=true;x.by=mine(p)});
-     if(i.review)return exact(p,o,i);
-     collect(p,o,i,complete?0:i.want);
+     if(i.review)return exact(p,o,i,id);
+     if(id&&(i.alloc?.length||i.picks?.length||M.unavailable(i,id))){
+       const units=Math.min(local.plan||(!i.alloc?.length?M.left(i):0),M.capacity(i,id));
+       if(!units&&!local.got)return sourcing.product(p,i,M.by(o.stores,id));
+       return collect(p,o,i,units?i.got+units:i.got-local.got,id);
+     }
+     if(!id&&i.alloc?.length)return sourcing.compare(p,i);
+     collect(p,o,i,complete?0:i.want,id);
    },'shCircle',ack?'Acknowledge '+i.name:off?'Include '+i.name:complete?'Restore '+i.name:'Collect '+i.name);
    circle.setAttribute('role','checkbox');circle.setAttribute('aria-checked',complete?'true':i.got?'mixed':'false');
    circle.disabled=lock||(!i.due&&(!edit(p)||isShopper(p)));
-   const description=btn('',()=>{if(!lock)itemOptions(p,o,i)},'shName');
+   const description=btn('',()=>{if(lock)return sourcing.compare(p,i);itemOptions(p,o,i,id)},'shName');
    description.append(node('span','',i.name));
-   const details=[i.review?'Check quantity':i.skip?'Snoozed':!i.due?'Unscheduled':ack?'Collected by '+i.by.slice(0,6).toUpperCase()+' · Tap circle to acknowledge':edit(p)&&i.schedule?'Scheduled':'',
-     i.once?'Once':'',p.v.group==='cat'?o.stores.filter(t=>S.tags(i).includes(t.id)).map(t=>t.name).join(', '):o.cats.find(c=>c.id===i.cat)?.name];
+   const details=[sourcing.extra(p,i,id),i.review?'Check quantity':i.skip?'Snoozed':!i.due?'Unscheduled':ack?'Collected by '+i.by.slice(0,6).toUpperCase()+' · Tap circle to acknowledge':edit(p)&&i.schedule?'Scheduled':'',
+     i.once?'Once':'',p.v.group==='cat'?id?'':o.stores.filter(t=>S.tags(i).includes(t.id)).map(t=>t.name).join(', '):o.cats.find(c=>c.id===i.cat)?.name];
    if(details.some(Boolean))description.append(node('small','',details.filter(Boolean).join(' · ')));
    if(!lock&&!isShopper(p))holdName(p,o,i,description);
+   sourcing.swipe(description,p,'item',i,id,circle);
    const qty=btn(i.got+' / '+i.want,()=>{},'shQty','Quantity for '+i.name);
    qty.disabled=lock||off;
-   if(!qty.disabled)gesture(p,o,i,qty);
+   if(!qty.disabled)gesture(p,o,i,qty,id);
    item.append(circle,description,qty);
    return item;
  }
@@ -479,6 +492,7 @@ function mountShopping(core,toast){
            if(b.target==='-')a.clear();
            else if(b.op==='remove')a.delete(b.target);
            else{if(b.op==='replace')a.clear();a.add(b.target)}
+           delete i.alloc;
            if(b.perm){i.tags=[...a];i.temp=null;S.learn(n,i)}
            else if(!R.same(base,[...a]))i.temp=[...a];
          }
@@ -519,6 +533,7 @@ function mountShopping(core,toast){
  function holdName(p,o,i,b){
    let timer;
    const cancel=()=>clearTimeout(timer);
+   b.addEventListener('swipecancelhold',cancel);
    b.onpointerdown=()=>{timer=setTimeout(()=>{
      consumeRelease=true;const field=input(i.name);field.className='shRename';b.replaceWith(field);field.focus();field.select();
      field.onblur=safe(()=>{if(!field.isConnected)return;const name=field.value.trim();
@@ -531,19 +546,19 @@ function mountShopping(core,toast){
  track.hidden=bubble.hidden=true;document.body.append(track,bubble);
  function pulse(){if(settings.haptic)navigator.vibrate?.(10)}
  let abandon;
- function gesture(p,o,i,b){
+ function gesture(p,o,i,b,id){
    let g,hold;
    const stop=()=>{clearTimeout(hold);if(abandon===stop){track.hidden=bubble.hidden=true;abandon=null}g=null};
    b.oncontextmenu=e=>e.preventDefault();
-   b.onclick=safe(e=>{if(e.detail===0)collect(p,o,i,i.got+1)});
-   b.onkeydown=e=>{if(e.key==='F2'){e.preventDefault();exact(p,o,i)}};
+   b.onclick=safe(e=>{if(e.detail===0)collect(p,o,i,i.got+1,id)});
+   b.onkeydown=e=>{if(e.key==='F2'){e.preventDefault();exact(p,o,i,id)}};
    b.onpointerdown=e=>{
      if(!e.isPrimary||e.button!==0)return;
      abandon?.();abandon=stop;e.preventDefault();b.setPointerCapture(e.pointerId);
      const height=window.visualViewport?.height||innerHeight;
      g={x:e.clientX,y:e.clientY,want:i.want,got:i.got,step:i.step||o.step,height,
        pixels:Math.max(12,Math.min(height,1000)/(settings.steps||10)),band:Math.min(64,innerWidth/5)};
-     hold=setTimeout(()=>{consumeRelease=true;stop();if(b.isConnected)exact(p,o,i)},480);
+     hold=setTimeout(()=>{consumeRelease=true;stop();if(b.isConnected)exact(p,o,i,id)},480);
    };
    b.onpointermove=e=>{
      if(!g)return;
@@ -564,15 +579,15 @@ function mountShopping(core,toast){
      if(!g)return;
      consumeRelease=true;const a=g;stop();
      if(!a.target){
-       if(!a.moved&&Math.hypot(e.clientX-a.x,e.clientY-a.y)<8)collect(p,o,i,i.got+1);
+       if(!a.moved&&Math.hypot(e.clientX-a.x,e.clientY-a.y)<8)collect(p,o,i,i.got+1,id);
      }else if(a.value===a[a.target])return;
-     else if(a.target==='got')collect(p,o,i,a.value);
+     else if(a.target==='got')collect(p,o,i,a.value,id);
      else if(!isShopper(p))mutate(p,o,i,x=>x.want=a.value);
      else toast('Only editors can change the target');
    });
  }
  window.addEventListener('blur',()=>abandon?.());
- function exact(p,o,i){
+ function exact(p,o,i,id){
    if(locked(p.id))return;
    let target='got';
    const field=input(i.got,'number'),amount=label('Collected',field);
@@ -581,13 +596,13 @@ function mountShopping(core,toast){
      swap.textContent=target==='got'?'Edit quantity needed':'Edit collected';field.value=i[target];field.focus();field.select();
    });
    const apply=btn('Done',()=>{
-     if(target==='got')collect(p,o,i,number(field));else mutate(p,o,i,x=>x.want=number(field,1));
+     if(target==='got')collect(p,o,i,number(field),id);else mutate(p,o,i,x=>x.want=number(field,1));
      close();
    },'shPrimary');
    show(i.name,i.review&&hint('Two people changed this quantity. Confirm the total collected.'),amount,row(!isShopper(p)&&swap,btn('Cancel',close)));doneButton.onclick=apply.onclick;
    field.onkeydown=e=>{if(e.key==='Enter')apply.click()};field.focus();field.select();
  }
- function itemOptions(p,o,i){
+ function itemOptions(p,o,i,id=''){
    const shopper=isShopper(p),prep=edit(p);
    const name=input(i.name),cat=select(catFor(o).map(c=>[c.id,c.name]),i.cat);
    const got=input(i.got,'number'),want=input(i.want,'number'),step=input(i.step,'number'),once=check('This trip only',i.once);
@@ -608,12 +623,13 @@ function mountShopping(core,toast){
      row(btn('Clear',()=>use([])),btn('Last used',()=>use(i.last)),btn('Usual',()=>use(i.tags))));
    const save=btn('Done',()=>{
      if(!dirty&&!i.review)return close();
-     if(shopper){if(S.active(i))collect(p,o,i,number(got));close();return}
+     if(shopper){if(S.active(i))collect(p,o,i,number(got),id);close();return}
      if(!name.value.trim())throw Error('Add an item name.');
      mutate(p,o,i,(x,n)=>{
        x.name=name.value.trim();x.cat=S.group(n,newCat.value)||cat.value;x.want=number(want,1);x.once=once.controlInput.checked;
        const a=stores.filter(([,l])=>l.controlInput.checked).map(([id])=>id);
        if(storeName.value.trim())a.push(S.group(n,storeName.value,true));
+       if(permanent.controlInput.checked||JSON.stringify(a)!==JSON.stringify(S.tags(i)))delete x.alloc;
        if(permanent.controlInput.checked){x.tags=[...new Set(a)];x.temp=null}
        else if(JSON.stringify(a)!==JSON.stringify(S.tags(i)))x.temp=[...new Set(a)];
        if(prep){
@@ -625,7 +641,7 @@ function mountShopping(core,toast){
          }
          if(included.controlInput.checked!==S.active(i)){x.due=included.controlInput.checked;x.skip=false}
        }
-       if(S.active(x)&&(i.got!==number(got)||i.review||i.want!==x.want))S.change(x,number(got),mine(p),today());
+       if(S.active(x)&&(i.got!==number(got)||i.review||i.want!==x.want))M.adjust(x,number(got),id,mine(p),today());
        S.learn(n,x);
      });close();
    },'shPrimary');
@@ -633,7 +649,11 @@ function mountShopping(core,toast){
      if(dirty&&!await DDControls.confirm('Discard form changes and update trip availability?'))return;
      mutate(p,o,i,x=>{x.skip=!x.skip;x.by=mine(p)});close();
    });
-   show(i.name,i.review&&hint('Check the collected amount before saving.'),row(S.active(i)&&label('Collected',got),i.due&&snooze),
+   show(i.name,row(btn('Prices & stores',async()=>{
+       if(!dirty||await DDControls.confirm('Discard unsaved item edits and open prices?','Discard')){close();sourcing.compare(p,i)}
+     }),id&&btn('Unavailable here',async()=>{
+       if(!dirty||await DDControls.confirm('Discard item edits and mark unavailable?'))sourcing.markMissing(p,i,id);
+     })),i.review&&hint('Check the collected amount before saving.'),row(S.active(i)&&label('Collected',got),i.due&&snooze),
      !shopper&&label('Name',name),!shopper&&row(label('Category',cat),label('Needed',want)),!shopper&&newCat,
      !shopper&&storeBox,!shopper&&once,prep&&label('Drag step · 0 uses list setting',step),prep&&schedule,prep&&included,
      row(btn('Cancel',close),prep&&btn('Remove',async()=>{if(await DDControls.confirm('Remove this item from the reusable list?')){commit(p,o,n=>n.items=n.items.filter(a=>a.id!==i.id));close()}},'shDanger')));
@@ -718,6 +738,7 @@ function mountShopping(core,toast){
    const list=groups(p,o).filter(h=>h.id&&h.id!=='-'),pos=list.findIndex(h=>h.id===g.id);
    const shift=d=>{v.sort='custom';move(p,o,g,list[pos+d].id);close()};
    show(g.name,label('Show in this group',each),
+     byCat?btn('Compare category',()=>sourcing.plan(p,g.items)):g.id!=='-'&&row(btn('Finish store',()=>sourcing.finish(p,g.id)),mutable&&btn('Website & branch',()=>sourcing.stores(p,g))),
      !locked(p.id)&&!isShopper(p)&&row(btn('Assign items',()=>startBulk(p,g)),btn('Pin for new items',()=>{p[byCat?'pinCat':'pinStore']=g.id;redraw(p);close()})),
      !locked(p.id)&&btn('Snooze this group',()=>{
        commit(p,o,n=>{for(const i of n.items)if(g.items.some(x=>x.id===i.id)&&S.active(i)&&!S.done(i)){i.skip=true;i.by=mine(p)}});close();
@@ -737,6 +758,7 @@ function mountShopping(core,toast){
            for(const i of [...n.items,...n.learn])if(i.cat===g.id)i.cat='';
            for(const t of n.stores)if(t.order)t.order=t.order.filter(k=>k!==g.id);
          }else{
+           for(const i of n.items)for(const k of ['offers','alloc','picks'])if(i[k])i[k]=i[k].filter(a=>a.id!==g.id);
            n.stores=n.stores.filter(t=>t.id!==g.id);
            for(const i of [...n.items,...n.learn,...n.cats])for(const k of ['tags','last','temp'])if(i[k])i[k]=i[k].filter(t=>t!==g.id);
          }
@@ -756,11 +778,11 @@ function mountShopping(core,toast){
    async function clear(all){
      if(!await DDControls.confirm(all?'Clear permanent, previous and temporary store assignments?':'Restore usual stores for every item?'))return;
      commit(p,o,n=>{
-       for(const x of n.items){x.temp=null;if(all){x.tags=[];x.last=[]}}
+       for(const x of n.items){x.temp=null;delete x.alloc;if(all){x.tags=[];x.last=[]}}
        if(all)for(const x of [...n.cats,...n.learn])x.tags=[];
      });close();
    }
-   show(store?'Store tags':'Categories',row(name,add),hint('Choose a destination, select items and tap Apply. Use Edit mode for group settings.'),store&&perm,...rows,
+   show(store?'Store tags':'Categories',store&&btn('Store details & retailers',()=>sourcing.setup(p),'shPrimary'),row(name,add),hint('Choose a destination, select items and tap Apply. Use Edit mode for group settings.'),store&&perm,...rows,
      store&&row(btn('Clear trip tags',()=>clear(false)),edit(p)&&btn('Clear all tags',()=>clear(true),'shDanger')));
  }
  async function startTrip(p,auto=false){
@@ -806,7 +828,7 @@ function mountShopping(core,toast){
      ...o.past.map(t=>{
        const a=S.totals(t.items);
        return btn('Trip '+t.num+' · '+new Date(t.end).toLocaleDateString()+' · '+a.complete+' collected',()=>{
-         const text=node('pre','shSummary',t.items.map(i=>(i.skip?'Skipped':!i.due?'Not due':i.got+'/'+i.want)+'   '+i.name).join('\n'));
+         const text=node('pre','shSummary',t.items.map(i=>(i.skip?'Skipped':!i.due?'Not due':i.got+'/'+i.want)+'   '+i.name+(i.picks||[]).map(a=>'  '+(M.by(o.stores,a.id)?.name||'Store')+' ×'+a.got+(a.paid!=null?' @ '+a.paid:'')).join('')).join('\n'));
          show('Trip '+t.num,hint(new Date(t.start).toLocaleString()+' – '+new Date(t.end).toLocaleString()),text,
            btn('Restore as new device list',()=>copyOpen(p,S.encode({...o,items:t.items,trip:S.uid(),past:[],num:1,start:Date.now()}),' · Trip '+t.num)));
        },'shWide')
@@ -882,7 +904,7 @@ function mountShopping(core,toast){
  }
  function options(p){
    show('Shopping options',hint(doc(p.id).name+' · Trip '+p.model.num),
-     btn('Controls & display',()=>preferences(p)),
+     btn('Controls & display',()=>preferences(p)),btn('Prices & swipes',()=>sourcing.preferences()),
      !locked(p.id)&&!isShopper(p)&&btn('Trip settings & reset',()=>tripSettings(p)),
      btn('Copy current trip only',()=>copyOpen(p,S.encode(S.tripCopy(p.model)),' · Current trip')),
      hint('A trip copy leaves out old trips, hidden items, saved suggestions and schedules. Sync this copy to share it separately.'),
@@ -913,6 +935,7 @@ function mountShopping(core,toast){
          p.v.mode=edit(p)?'use':'edit';reset(p);
        }));
    }
+   sourcing.menu(p,area,command);
    area.append(command('columns-2','Same list beside',()=>core.duplicate(id)),command('book-open','Previous trips',()=>past(p)));
    if(!locked(id)&&!isShopper(p))area.append(command('plus','Start next trip',()=>startTrip(p)));
    if(!locked(id)&&history(p).undo.length)area.append(command('time','Recent changes',()=>reviewTime(id)));

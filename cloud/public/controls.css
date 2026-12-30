@@ -2,7 +2,7 @@ dialog.ddDialog{--ddLine:var(--border-color,var(--line));--ddTone:var(--tint,var
 .ddDialog[open]{display:flex;flex-direction:column;gap:12px}
 .ddDialog::backdrop{background:#0608119c}
 .ddDialog section{min-height:0;overflow:auto;overscroll-behavior:contain;margin:0;padding:3px;border:0;background:none}
-.ddDialog :is(h2,p){margin:0;overflow-wrap:anywhere}.ddDialog h2{font-size:18px}
+.ddDialog :is(h2,p){margin:0;overflow-wrap:anywhere}.ddDialog h2{font-size:18px}.ddDialog section p{white-space:pre-wrap}
 .ddDialog footer,.ddDialog header{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .ddDialog button,.ddDialog input{font:inherit;font-weight:550;padding:9px 12px;min-height:42px;border-radius:11px;border:0;background:var(--ddTone);color:inherit;overflow-wrap:anywhere}
 .ddDialog button:focus-visible{outline:2px solid var(--ddAccent)}.ddDialog input{font-size:16px;width:100%;margin-top:10px}

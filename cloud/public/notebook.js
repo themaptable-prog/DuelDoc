@@ -493,7 +493,7 @@ el('backup').onclick=()=>{
 el('backupDialog').addEventListener('close',hideBackup);
 el('retry').onclick=checkSession;
 el('support').onclick=()=>{
-  const text=['Dual Doc 2026.12.30.1',window.parent!==window?'Editor panel':'Account window',navigator.onLine?'Online':'Offline',
+  const text=['Dual Doc 2026.12.30.2',window.parent!==window?'Editor panel':'Account window',navigator.onLine?'Online':'Offline',
     location.origin,'Screen '+(view==='workspace'?'account':view),'Last issue '+errorCategory,'Email unlock '+(account?(emailEnabled?'on':'off'):'unknown'),
     'Approval '+(freshEmail?'received':view==='pending'?'pending':incoming?'backup pairing':'idle'),
     'Key '+(key?'unlocked':'locked')].join(' · ');

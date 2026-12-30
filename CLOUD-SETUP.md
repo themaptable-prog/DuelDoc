@@ -1,4 +1,4 @@
-# Publish Dual Doc v2026.12.30.1
+# Publish Dual Doc v2026.12.30.2
 
 This release updates the branded editor, the Worker assets and offline cache. [RepoDeck](https://themaptable-prog.github.io/RepoDeck) keeps its link to [GitHub Pages](https://themaptable-prog.github.io/DuelDoc/). Pages still redirects in the same tab to [the installed app’s home](https://notebook.themaptable.com/). Install and update only from the branded address.
 
@@ -24,7 +24,7 @@ If email unlock is already enabled, no setup is needed. Otherwise, after updatin
 
 ## Publish from PowerShell
 
-From v2026.12.29.6 there are no new D1 migrations. An older installation may still need `0006_shopping.sql`. It adds a flag for the restricted Shopper role to the existing membership table. No existing note is converted. Before deployment, verify your backup of the existing D1 database and save outstanding device edits. Update **every installed editor** before using shared lists. Older versions cannot render the structured list format.
+From v2026.12.30.1 expect one new migration, 0007_product_search.sql. It creates the temporary product search table. No new D1 database or mailbox is required. Update all installed copies before editing shared lists. Older clients do not understand store-level collections. Save outstanding device edits first.
 
 1. Save outstanding local changes first. Extract the ZIP over your existing DuelDoc checkout, keeping your private `cloud/wrangler.jsonc`. The archive has no private configuration or Git history.
 2. Review the included publisher and run these commands with PowerShell 7.2 or later and Node.js 24 or later.
@@ -36,12 +36,42 @@ Unblock-File -LiteralPath .\Publish-Notebook.ps1
 ```
 
 3. The publisher runs local tests, verifies the existing Cloudflare account and D1 database, and checks the pending migration list. Use **LOGIN** if Wrangler needs browser sign-in. Pick the account owning the existing notebook. **CONFIG** is offered only when the private configuration is missing. Never commit that file.
-4. Verify the Worker name, domain and dry run. Confirm the pending list matches your installation. On a rerun after the migration succeeded, an empty list is expected. Press Enter to stop if anything is unexpected. Type **DEPLOY** to apply the pending migrations and publish. Verify [the version endpoint](https://notebook.themaptable.com/api/version) returns `2026.12.30.1`.
+4. For the optional provider, enter **LIGHT** for a keyless trial, **SEARCH** to add your Tavily secret after publishing, or press Enter for manual mode. Verify the Worker name, domain and dry run. Confirm the pending list matches your installation. On a rerun after the migration succeeded, an empty list is expected. Press Enter to stop if anything is unexpected. Type **DEPLOY** to apply the pending migrations and publish. Verify [the version endpoint](https://notebook.themaptable.com/api/version) returns `2026.12.30.2`.
 5. Verify a saved note in [the branded editor](https://notebook.themaptable.com/). Commit the public changes and push through LayAider for GitHub Pages. For an installed copy, open **Appearance and app settings → Check for updates** and restart once it offers the new version. Keep site data intact.
 
 ## Shopping lists
 
 Open **Notebook → New note → Document type → Shopping list**. Text remains the default. A double rule marks a shopping document in the picker. Keep it on this device or choose **Sync this note**. A list is a single versioned, encrypted document. A new list has no example purchases, units, prices or budget. The app works offline after the editor and list have been downloaded.
+
+### Products, stores and a shared trip
+
+1. Open the floating menu → **Store tags → Store details & retailers**. Add the four suggested retailers together, or add your own. Use distinct list names for branches. Branch details stay in the list and are excluded from background searches.
+2. Tap a name → **Prices & stores**, or swipe right on a name. Select a store. Enter any combination of a price per pack, HTTPS link, barcode, availability and stock. Use **Done**. Amounts have no currency or automatic conversion. Verify matching pack sizes and currencies. The list shows a compact price by default, using the selected store or lowest known eligible price. Adjust this in **Shopping options → Prices & swipes**.
+3. Last reviewed dates and up to three previous distinct prices over the past six calendar months appear inside the product. Age alone never erases the last price. Older history entries leave the display and are eventually displaced by newer prices. **Purchase price** is optional and recorded separately per pack for this trip. A new trip clears stock, current collections and splits. Saved product links and reference prices remain.
+4. Choose **Shopping plan**. Compare lowest price, reported availability, favourite stores with a tolerance, or an estimated fewer-stop plan. The fewer-stop option uses a coverage heuristic. Unknown prices and unresolved amounts are flagged. Only fully covered rows are applied to this trip. **Split quantity** also lets you allocate manually without any prices.
+5. Each shopper selects their own store via the totals or groups by Tags. Enter stock including units already collected here. For eight packs with five at each store, apply five plus three. The circle at a store collects its assigned share. Tap the quantity for one. A circle on the unfiltered split item opens its store breakdown. Unassigned collections count towards the global total. Reduce a store collection in that store’s details.
+6. If you find only three of five, record the three, then tap **Unavailable here**. On sync, **Short at a store** appears in the open list and another eligible store can take the remaining five. Check **Finish store** before leaving. Unavailable is for this trip. **This store does not carry it** persists. Shared updates need sync and can arrive late while offline. There are no push notifications. Competing changes to the same store may require review. Use the shared list itself, not a separate trip copy.
+7. **Scan barcode** checks local matches. Choose a name and store to associate an unknown code or type a name to add one. Point the camera at an upright EAN or UPC barcode. Check the digits before saving. A manual code field also works. Camera pictures are processed locally. Only starting and confirming a search by barcode sends the digits to search. As with other list contents, saved barcodes sync with a shared list.
+
+Swipe a name right to compare, left to snooze or restore. Swipe a category right for a plan, left to assign its items. Swipe a store right to finish, left to prepare a search. A swipe never sends a search on its own. Change the defaults under **Shopping options → Prices & swipes**. The quantity, page edge and divider retain their own gestures.
+
+### One-off search and privacy
+
+Open **Find products** while signed in. Select items, categories, missing links or already linked products, then choose the retailers. Custom stores without a supported retailer use manual links. Review and edit the actual terms. Avoid putting identifying details in names or barcodes. Choose **Review search** to see every outgoing query and domain. Only **Start search** submits. Identical terms for multiple branches of the same retailer use one lookup.
+
+The service uses the [Tavily search API](https://docs.tavily.com/documentation/api-reference/endpoint/search) restricted to Coles, Woolworths, ALDI and IGA Shop Online product pages. It does not sign into shops or crawl arbitrary links. The Worker authenticates the account and reads the approved queries in order to run them. Temporary jobs are encrypted in D1 under the Worker’s existing wrapping secret. This queue is separate from the notebook. The provider receives the query and domain, with no browser cookies, email address, notebook key, branch fields or device identifiers attached. The provider processes the query under its own terms. This is not anonymous browsing. External manual searches open DuckDuckGo or store pages in the regular browser. Copy links to a private window if needed. Never save a link containing a private token.
+
+**LIGHT** enables [keyless trial access](https://docs.tavily.com/documentation/keyless) with up to 12 combinations per batch. **SEARCH** adds a Tavily key through Wrangler’s secret prompt after publishing and supports up to 100 combinations. Use a dedicated provider key for regular use and check provider spending limits. Leave the selection blank to disable search when no key is configured. Existing keys are retained. Reselect LIGHT on each keyless deployment. Never include credentials in the repository.
+
+A D1 job table and a once-per-minute Worker trigger process one requested lookup per tick across the service, even when the phone is closed. No new searches are scheduled, no products are checked periodically and an empty queue makes no provider requests. No Cloudflare Queue binding is needed. The app caps keyless attempts at 40 per account and 100 per deployment per UTC month, keyed attempts at 250 and 900. Provider and Cloudflare limits may stop searches earlier. A provider denial pauses the batch. One active batch per account. Reopen the same list on the device that submitted it to review results. Use **Cancel search** to stop remaining work. An already transmitted request cannot be recalled. Its late response is discarded. **Clear** removes the job before starting another search. The service expires results after 24 hours and purges them on hourly cleanup. Clear before deleting the device list if you have pending searches.
+
+Review each candidate. An extracted number or stock hint can be stale, online-only or for a different pack. Results never confirm a local branch’s inventory, auto-replace a manual price, or silently mark a failed match unavailable. Enter a URL or price manually when no match is found. Accepted changes use normal sync and Undo. Only editors and owners manage products. Restricted shoppers can report stock, record a purchase and collect items.
+
+### Release checks
+
+Test with a disposable shared list on two phones. Confirm the split and shortage example above, drop one phone offline and verify separate store counts merge after reconnection. Scan a known barcode, then reopen offline. For search, submit one non-sensitive product to one retailer and review the returned URL. Test cancellation on another batch. The repository tests simulate provider responses and use SQLite locally. They do not verify live inventory, device camera performance or the operator's credentials.
+
+Barcode decoding is bundled under the notices in ZXING-LICENSE.txt. To rebuild the decoder if needed, install @zxing/library 0.23.0 and esbuild in a development checkout, then bundle scripts/scan-entry.js to cloud/public/barcode.js with esbuild --bundle --minify-syntax --legal-comments=inline. Keep the attribution and licence in distributions.
 
 ### Shop with one hand
 

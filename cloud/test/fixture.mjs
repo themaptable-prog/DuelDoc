@@ -10,6 +10,7 @@ export function fixture() {
   sqlite.exec(readFileSync(new URL('../migrations/0004_receipts_and_links.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('../migrations/0005_collaboration.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('../migrations/0006_shopping.sql',import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('../migrations/0007_product_search.sql',import.meta.url),'utf8'));
   const db={
     prepare(sql) {
       return {bind(...args){

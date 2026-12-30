@@ -8,6 +8,7 @@ globalThis.DDRecent=(()=>{
    if(!a)return 'Added '+b.name;
    if(!b)return 'Removed '+a.name;
    const fields=[],add=(k,label)=>{if(!same(a[k],b[k]))fields.push(label)};
+   add('offers','prices or product links updated');add('alloc','store allocation changed');add('picks','store quantities or availability updated');
    add('name','renamed to '+b.name);
    if(a.got!==b.got||a.want!==b.want)fields.push(a.got+'/'+a.want+' → '+b.got+'/'+b.want);
    const category=(o,i)=>o.cats.find(c=>c.id===i.cat)?.name||'Uncategorised';
@@ -90,7 +91,7 @@ globalThis.DDRecent=(()=>{
    for(const c of insert.sort((a,b)=>pos(a)-pos(b)))out.items.splice(Math.max(0,pos(c)),0,c[to]);
    for(const c of e.meta)out[c.key]=c[to];
    const cats=byId(out.cats),stores=byId(out.stores);
-   if([...out.items,...out.learn].some(i=>i.cat&&!cats.has(i.cat)||[...i.tags,...(i.temp||[]),...(i.last||[])].some(k=>!stores.has(k)))||
+   if(out.items.some(i=>[...(i.picks||[]),...(i.offers||[]),...(i.alloc||[])].some(a=>!stores.has(a.id)))||[...out.items,...out.learn].some(i=>i.cat&&!cats.has(i.cat)||[...i.tags,...(i.temp||[]),...(i.last||[])].some(k=>!stores.has(k)))||
       out.cats.some(c=>c.tags?.some(k=>!stores.has(k)))||out.stores.some(t=>t.order?.some(k=>!cats.has(k))))throw Error('Another item now uses this group.');
    return out;
  }
