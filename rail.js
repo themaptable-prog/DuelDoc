@@ -13,7 +13,7 @@ function attachDivider(core,ui){
   const el=id=>document.getElementById(id),box=el('workspace'),bar=el('divider'),tab=el('edgeTab');
   const grip=el('grip'),menu=el('actions'),viewport=window.visualViewport;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  const commands=['quick','solo','fullscreen','orientation','mark','replies','flip','linked','lock','copyReply','btnUndo','btnRedo','zen'];
+  const commands=['quick','btnNew','syncDoc','solo','fullscreen','closeDoc','orientation','mark','replies','flip','linked','lock','copyReply','btnUndo','btnRedo','zen'];
   const first=()=>ui.first();
   const direction=()=>core.side?(core.active===first()?'right':'left'):(core.active===first()?'bottom':'top');
   let drag=null;

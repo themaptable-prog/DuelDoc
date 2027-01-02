@@ -4,7 +4,7 @@
 param([string]$SettingsFile = (Join-Path $PSScriptRoot 'cloud/wrangler.jsonc'),[switch]$Checked)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$false
-$version='2026.12.30.2'
+$version='2027.01.02.1'
 $name='dueldoc-notebook'
 $hostnameDD='notebook.themaptable.com'
 $script:phaseDD='Cloudflare preflight'
@@ -114,7 +114,7 @@ try {
     $script:phaseDD='preparing the isolated Worker deployment'
     [void][IO.Directory]::CreateDirectory($work)
     # Only ship reviewed application assets. Never upload additional local files.
-    foreach($item in @('worker.mjs','products.mjs','sharing.mjs','gmail.mjs','migrations','public','prepare-editor.mjs')) {
+    foreach($item in @('worker.mjs','editor-api.mjs','products.mjs','sharing.mjs','gmail.mjs','migrations','public','prepare-editor.mjs')) {
         Copy-Item -LiteralPath $item -Destination $work -Recurse
     }
     & node prepare-editor.mjs
@@ -129,7 +129,7 @@ try {
         $script:phaseDD='listing pending migrations'
         Write-Host 'Wrangler will check the migration ledger. Only the DEPLOY step applies pending migrations.'
         Invoke-DDWrangler @('d1','migrations','list','DB','--remote')
-        Write-Host 'From v2026.12.30.1 expect only 0007_product_search.sql, or no migrations on a rerun. Stop if the list or destination is unexpected.'
+        Write-Host 'From v2026.12.30.2 expect only 0008_editor.sql, or no migrations on a rerun. Stop if the list or destination is unexpected.'
         Write-Host "Worker $name   Domain $hostnameDD   Version $version" -ForegroundColor Cyan
         Write-Host 'Email unlock lets the Worker retrieve an encrypted copy of the notebook key after email approval. Mailbox access can grant access to enrolled cloud notes.' -ForegroundColor Yellow
         Write-Host 'Existing notebooks stay unchanged until their owners enable email unlock. Save a recovery key and any irreplaceable device copies before updating.'
@@ -184,7 +184,8 @@ try {
             $recent=Invoke-WebRequest -Uri "$site/recent.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
             $controls=Invoke-WebRequest -Uri "$site/controls.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
             $products=Invoke-WebRequest -Uri "$site/sourcing.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
-            if ((Get-DDContent $products) -like '*function mountSourcing*' -and (Get-DDContent $recent) -like '*globalThis.DDRecent*' -and (Get-DDContent $controls) -like '*globalThis.DDControls*' -and (Get-DDContent $shopping) -like '*function reviewTime*'  -and (Get-DDContent $sharing) -like '*function attachSharing*' -and (Get-DDContent $divider) -like '*function attachDivider*' -and (Get-DDContent $page) -like "*Dual Doc v$version*" -and (Get-DDContent $worker) -like "*$version*" -and (Get-DDContent $js) -like '*function mountStudio*') {
+            $desk=Invoke-WebRequest -Uri "$site/desk.js?check=$stamp" -TimeoutSec 8 -MaximumRedirection 0
+            if ((Get-DDContent $desk) -like '*function mountDesk*' -and (Get-DDContent $products) -like '*function mountSourcing*' -and (Get-DDContent $recent) -like '*globalThis.DDRecent*' -and (Get-DDContent $controls) -like '*globalThis.DDControls*' -and (Get-DDContent $shopping) -like '*function reviewTime*'  -and (Get-DDContent $sharing) -like '*function attachSharing*' -and (Get-DDContent $divider) -like '*function attachDivider*' -and (Get-DDContent $page) -like "*Dual Doc v$version*" -and (Get-DDContent $worker) -like "*$version*" -and (Get-DDContent $js) -like '*function mountStudio*') {
                 Write-Host "Verified $site/   v$version   Editor, Worker and offline release agree. Email unlock is configured." -ForegroundColor Green
                 return
             }

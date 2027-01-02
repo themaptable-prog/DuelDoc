@@ -1,4 +1,4 @@
-# Publish Dual Doc v2026.12.30.2
+# Publish Dual Doc v2027.01.02.1
 
 This release updates the branded editor, the Worker assets and offline cache. [RepoDeck](https://themaptable-prog.github.io/RepoDeck) keeps its link to [GitHub Pages](https://themaptable-prog.github.io/DuelDoc/). Pages still redirects in the same tab to [the installed app’s home](https://notebook.themaptable.com/). Install and update only from the branded address.
 
@@ -24,7 +24,7 @@ If email unlock is already enabled, no setup is needed. Otherwise, after updatin
 
 ## Publish from PowerShell
 
-From v2026.12.30.1 expect one new migration, 0007_product_search.sql. It creates the temporary product search table. No new D1 database or mailbox is required. Update all installed copies before editing shared lists. Older clients do not understand store-level collections. Save outstanding device edits first.
+From v2026.12.30.2 expect one new migration, 0008_editor.sql. It adds editor preferences and expiring activity signals. Upgrading from v2026.12.30.1 also requires 0007_product_search.sql. No new D1 database or mailbox is required. Update all installed copies before editing shared lists. Older clients do not understand store-level collections. Save outstanding device edits first.
 
 1. Save outstanding local changes first. Extract the ZIP over your existing DuelDoc checkout, keeping your private `cloud/wrangler.jsonc`. The archive has no private configuration or Git history.
 2. Review the included publisher and run these commands with PowerShell 7.2 or later and Node.js 24 or later.
@@ -36,12 +36,45 @@ Unblock-File -LiteralPath .\Publish-Notebook.ps1
 ```
 
 3. The publisher runs local tests, verifies the existing Cloudflare account and D1 database, and checks the pending migration list. Use **LOGIN** if Wrangler needs browser sign-in. Pick the account owning the existing notebook. **CONFIG** is offered only when the private configuration is missing. Never commit that file.
-4. For the optional provider, enter **LIGHT** for a keyless trial, **SEARCH** to add your Tavily secret after publishing, or press Enter for manual mode. Verify the Worker name, domain and dry run. Confirm the pending list matches your installation. On a rerun after the migration succeeded, an empty list is expected. Press Enter to stop if anything is unexpected. Type **DEPLOY** to apply the pending migrations and publish. Verify [the version endpoint](https://notebook.themaptable.com/api/version) returns `2026.12.30.2`.
-5. Verify a saved note in [the branded editor](https://notebook.themaptable.com/). Commit the public changes and push through LayAider for GitHub Pages. For an installed copy, open **Appearance and app settings → Check for updates** and restart once it offers the new version. Keep site data intact.
+4. For the optional provider, enter **LIGHT** for a keyless trial, **SEARCH** to add your Tavily secret after publishing, or press Enter for manual mode. Verify the Worker name, domain and dry run. Confirm the pending list matches your installation. On a rerun after the migration succeeded, an empty list is expected. Press Enter to stop if anything is unexpected. Type **DEPLOY** to apply the pending migrations and publish. Verify [the version endpoint](https://notebook.themaptable.com/api/version) returns `2027.01.02.1`.
+5. Verify a saved note in [the branded editor](https://notebook.themaptable.com/). Commit the public changes and push through LayAider for GitHub Pages. For an installed copy, open **Settings → Check for updates** and restart once it offers the new version. Keep site data intact.
+
+## Document controls in 2027.01.02.1
+
+Open the floating menu or use the divider. On shorter dividers, **…** has the other commands.
+
+- **New** opens a title, document type and save destination. Signed-in profiles default to **Keep on device and sync**. Set **Settings → New notes** to **This device only** for a local default. Existing local notes require an explicit sync action. Signing in never uploads a backlog of local notes. New notes created before the profile loads default to local storage.
+- The **cloud** shows the active document’s status in both menus. Green means synced, amber means pending or offline, blue means busy, red means review or retry. A hollow dot means local. Tap for an immediate check, to connect, or to confirm uploading a local copy. When synced, the cloud opens Notebook. The movable menu repeats the dot.
+- **Close doc** leaves saved copies in Notebook. A draft asks whether to keep, discard or cancel. With tabs enabled, Close returns to a neighbouring note where possible, otherwise it leaves the other pane visible or opens a blank draft.
+- **Settings → Show document tabs** adds a strip in each pane. Use + to create or open existing notes from the document picker. Swipe on a strip or press a tab to move between kept notes. The tab setting follows your profile. Tab order is local to the current browser session.
+- **Settings → Show activity** and **Show cursor positions** are on by default for signed-in profiles. Each visible app tab reports one active, synced note. Other sessions on your account see activity for your notes. Current collaborators see activity for their shared notes only. Notebook shows which notes are active. A ring on the menu indicates activity elsewhere. A stronger outline means a recent edit. Text cursors appear on matching clean revisions. A cursor can be hidden independently of activity.
+
+| Desktop shortcut | Action |
+| --- | --- |
+| Ctrl + Alt + N / W | New / close document |
+| Ctrl + S | Save the active note or file |
+| Ctrl + Alt + S | Request a sync even when up to date |
+| Ctrl + K / O | Notebook / open documents |
+| Ctrl + Alt + Left / Right | Previous / next tab in this pane |
+| Ctrl + A / C / X / V | Select all / copy / cut / paste |
+| Ctrl + Z / Y or Ctrl + Shift + Z | Undo / redo |
+
+Ctrl + N and Ctrl + W are also handled when delivered to the editor. Chrome often takes them for its own windows and tabs. Use the Alt combinations or the buttons. On Mac use Command in place of Ctrl.
+
+### Activity, privacy and release checks
+
+The preferences and activity endpoint is authenticated and checks the account header. The Worker stores four profile switches and an expiring signal with opaque account, session, tab and note identifiers, revision, editing state and optional numeric cursor position. Signals contain no note title or text. They are metadata visible to the service. Signals normally refresh every 12 seconds for an open synced note, stop on hide and expire after 40 seconds. Hourly cleanup removes expired rows. Presence consumes Worker requests and D1 usage. Check account usage if many devices remain open.
+
+Presence is advisory. Simultaneous changes can still produce a conflict. Resolve it in **Notebook → Review** before continuing. Disabling activity clears your signals when the preference reaches the server. Clients may briefly display their last received state.
+
+1. Sign in on two devices. Create a test note and open it from Notebook on the other device. Confirm the cloud turns green and the second cursor appears on matching versions. Move to a different note and check Notebook for activity.
+2. Switch the default to device only. Reopen on the second device and verify the new default. Create a local note, confirm it stays off the other device, then use the cloud and approve syncing.
+3. Enable tabs, open two notes, swipe, split, and close a tab. Reopen the closed note in Notebook. In an already connected session, go offline, edit a synced copy, reconnect and confirm the update.
+4. Use a shared test note to verify activity across accounts. Disable cursors and then activity. Remove a collaborator and check they receive no further signals.
 
 ## Shopping lists
 
-Open **Notebook → New note → Document type → Shopping list**. Text remains the default. A double rule marks a shopping document in the picker. Keep it on this device or choose **Sync this note**. A list is a single versioned, encrypted document. A new list has no example purchases, units, prices or budget. The app works offline after the editor and list have been downloaded.
+Open **Notebook → New note → Document type → Shopping list**. Text remains the default. A double rule marks a shopping document in the picker. Use the selected save destination, or sync a device-only list later with **Sync this note**. A list is a single versioned, encrypted document. A new list has no example purchases, units, prices or budget. The app works offline after the editor and list have been downloaded.
 
 ### Products, stores and a shared trip
 
@@ -180,7 +213,7 @@ After confirming your recovery key is backed up, close every editor and account 
 
 ## Using the note index
 
-1. Open **Notebook** or **Open**. Choose **New note** to create a named device note, **Keep active document** to add the current document, or **Open a file** to use the original file picker. The editor still supports ordinary files and drafts. A device note saves while you type.
+1. Open **Notebook** or **Open**. Choose **New note** to create a named note with your preferred save destination, **Keep active document** to add the current document, or **Open a file** to use the original file picker. The editor still supports ordinary files and drafts. A device note saves while you type.
 2. **Connect notebook** opens the account panel in this tab. Once connected, select **Done** to return to the editor and keep syncing.
 3. Choose **Sync this note** beside a device note to share it across your devices. Choose **Keep & open** to download a cloud note and open it in the current pane. Choose **••• → Keep on device** to download without replacing your active document. A linked pair occupies one row.
 4. Click a title to open. Use **••• → Open beside** to keep the active pane in view. The editor asks before replacing an unsaved draft in the other pane. **Pin** keeps the note at the top on this device. You can sort by recent changes or title. Older device notes may have no date until you edit them.

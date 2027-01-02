@@ -87,6 +87,7 @@
     needsEnrollment=emailEnabled===false;
     cancelRestore();
     endSession();owner=account;lastAccount=account;direct=client;
+    window.docDesk?.account(account);
     rememberConnection(true);
     frame.hidden=true;accountWanted=false;unlockNeeded=false;notice='';reconnect=false;tell('');refreshIndex();
     // Opening the selected note should not wait for a full sync of unrelated notes.
@@ -136,6 +137,7 @@
     }
   }
   function connection(){
+    window.docDesk?.update();
     if(hosted){
       if(!frame.hidden && dialog.open && !accountSheet.open)accountSheet.showModal();
       if(frame.hidden && accountSheet.open)accountSheet.close();
@@ -183,6 +185,7 @@
   function endSession(temporary=false){
     shares?.reset();
     session++;owner=null;direct=null;syncError='';syncing=null;
+    window.docDesk?.account(null);
     clearTimeout(editTimer);
     for(const pending of requests.values())pending.reject(Error('Sync paused. Device copies remain available.'));
     requests.clear();
@@ -556,6 +559,12 @@
       if(local?.collection)detail.append(local.collection+' · ');
       if(local?.former)status.textContent='Access ended · Private copy';
       detail.append(status);
+      if(window.docDesk && (cloud || local?.account===owner && owner)){
+        const activity=document.createElement('span');
+        activity.dataset.peerNote=cloud?.id||local.remoteId;
+        activity.dataset.shared=String(!!(cloud?.shared||local?.shared));
+        detail.append(activity);window.docDesk.badge(activity);
+      }
       const role=cloud?.role||local?.role;
       if(role)detail.append(' · Shared · '+({view:'Viewer',shopper:'Shopper',edit:'Editor',owner:'Owner'}[role]));
       if(quick){
@@ -704,6 +713,7 @@
     if(hosted)hideAccount();
     resetFilters();pickPanes();
     if(!dialog.open) dialog.showModal();
+    window.docDesk?.refreshPresence();
     if(quick)draw();
     if(peer?.closed)pause(closedMessage);
     if(notice || syncError)tell(notice || syncError);
@@ -718,7 +728,10 @@
   el('btnNotebook').onclick=()=>show(true).catch(report);
   el('btnOpen').onclick=run(show);
   const createDialog=el('newNoteDialog'), titleField=el('newNoteTitle');
+  let creationAccount=null;
   el('createNote').onclick=()=>{
+    creationAccount=owner;
+    window.docDesk?.prepareNew();
     if(el('newNoteKind'))el('newNoteKind').value='text';
     titleField.value='';titleField.setCustomValidity('');createDialog.returnValue='';
     createDialog.showModal();
@@ -728,7 +741,17 @@
   createDialog.addEventListener('close',run(async()=>{
     const title=titleField.value.trim();titleField.value='';
     if(createDialog.returnValue!=='create' || !title) return;
-    if(await editor.create(title,el('newNoteKind')?.value)){dialog.close();editor.focus();await render();}
+    const account=el('newNoteSave')?.value==='sync'?creationAccount:null;
+    try{
+    if(await editor.create(title,el('newNoteKind')?.value,()=>{
+      if(account && owner!==account)throw Error('Account changed. Create this document again.');
+      return account;
+    })){
+      if(dialog.open)dialog.close();
+      editor.focus();await render();
+      if(account && account===owner)await synchronize();
+    }
+    }catch(error){await DDControls.alert(error.message)}
   }));
   el('exportFile').onclick=()=>editor.exportFile();
   el('accountConnect').onclick=()=>{
@@ -737,6 +760,10 @@
   };
   el('syncNow').onclick=run(synchronize);
   el('keepActive').onclick=run(async()=>{
+    if(window.docDesk){
+      if(await window.docDesk.keep())tell('Kept on this device. See the note below for sync status.');
+      return;
+    }
     const snap=editor.snapshot();
     if(snap.doc.library && !snap.doc.writeError){tell('This note is already on this device.');return;}
     const id=crypto.randomUUID();
@@ -781,6 +808,9 @@
     if(owner)synchronize().catch(report);
     else restoreHosted();
   });
+  if(window.mountDesk)window.docDesk=window.mountDesk({
+    editor,library,render,synchronize,show,read:()=>({owner,session,deviceRows,remote,syncing,syncError,lastSync,loading,restoring})
+  });
   setInterval(()=>{if(owner && !document.hidden&&!syncing&&navigator.onLine&&
-    (remote.some(n=>n.shared&&Date.now()-lastSync>=(n.shopping?4500:14000))||!lastSync||Date.now()-lastSync>=44000))synchronize().catch(report);},5000);
+    ((window.docDesk?.together()&&Date.now()-lastSync>=5000)||remote.some(n=>n.shared&&Date.now()-lastSync>=(n.shopping?4500:14000))||!lastSync||Date.now()-lastSync>=44000))synchronize().catch(report);},5000);
 })();

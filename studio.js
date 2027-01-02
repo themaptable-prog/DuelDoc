@@ -122,6 +122,7 @@ function mountStudio(core){
     requestAnimationFrame(restoreRanges);
   }
   function activeChanged(){
+    window.docDesk?.update();
     shopping.render();
     rail.layout();showSelection();
     $('btnIndent').disabled=$('btnOutdent').disabled=active().readOnly;
@@ -187,7 +188,7 @@ function mountStudio(core){
     action('switch',menu).querySelector('span').textContent='Switch to '+name(3-core.active);
     action('pad',menu).setAttribute('aria-pressed',String(pad));
     action('settings',menu).classList.toggle('updated',$('btnOptions').classList.contains('update-ready'));
-    selectionTools();shopping.menu();menu.show();rail.position();menu.querySelector('.menucontent').scrollTop=0;
+    selectionTools();shopping.menu();window.docDesk?.update();menu.show();rail.position();menu.querySelector('.menucontent').scrollTop=0;
   }
   $('docName').onchange=()=>{
     const v=$('docName').value.trim();
@@ -728,7 +729,9 @@ function mountStudio(core){
     if(k==='menu')return showMenu();
     if(k==='quick')return window.openDocumentPicker();
     if(k==='copy'&&shopping.has(core.active))return copy(DDShop.plain(DDShop.read(text(core.active))));
-    if(k==='btnNew'&&shopping.has(core.active)){doAction('create');$('newNoteKind').value='shopping';return}
+    if(k==='btnNew')return window.docDesk.newNote();
+    if(k==='syncDoc')return window.docDesk.cloud();
+    if(k==='closeDoc')return window.docDesk.close();
     if(k==='fullscreen')return rail.fullscreen();
     if(k==='replies')return toggleReplies();
     if(['copyFirst','copySecond','copyBoth','insert','replace','clear'].includes(k))return selectionCommand(k);
@@ -775,7 +778,7 @@ function mountStudio(core){
     if(k==='respond'){modal('composer');return}
     if(k==='styled'){return reading()}
     if(k==='export')return window.editorLibrary.exportFile();
-    if(k==='create'){$('btnNotebook').click();$('createNote').click();return}
+    if(k==='create')return $('btnNew').click();
     if(k.startsWith('btn'))$(k).click();
   }
   document.addEventListener('click',e=>{
@@ -790,7 +793,22 @@ function mountStudio(core){
     if(document.querySelector('dialog[open]'))return;
     if(e.key==='Escape'&&zen){doAction('zen');return}
     if(e.key==='Escape'){showMenu();return}
-    if(!(e.metaKey||e.ctrlKey)||e.altKey)return;
+    if(!(e.metaKey||e.ctrlKey)||e.isComposing||e.defaultPrevented||e.shiftKey||e.getModifierState('AltGraph'))return;
+    if(e.target.matches?.('input,select,[contenteditable=true],textarea:not(.editor)'))return;
+    const key=e.key.toLowerCase();
+    if(key==='n'||key==='w'){
+      e.preventDefault();if(!e.repeat)doAction(key==='n'?'btnNew':'closeDoc');return;
+    }
+    if(e.altKey){
+      if(key==='s'){e.preventDefault();window.docDesk.cloud(true)}
+      if(['arrowleft','arrowright'].includes(key)&&window.docDesk.tabs()){
+        e.preventDefault();window.docDesk.step(core.active,key==='arrowleft'?-1:1);
+      }
+      return;
+    }
+    if(key==='a'&&!active().hidden&&active().getClientRects().length){
+      e.preventDefault();active().focus();active().select();return;
+    }
     if(e.key==='Enter'){e.preventDefault();linkSelection();return}
     const k={k:'btnNotebook',s:'btnSave',o:'btnOpen'}[e.key.toLowerCase()];
     if(k){e.preventDefault();doAction(k)}

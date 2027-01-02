@@ -1,8 +1,9 @@
+import {editorApi} from './editor-api.mjs';
 import {products,productTick} from './products.mjs';
 import {sharing} from './sharing.mjs';
 import {importCode,seal,open} from './public/keys.js';
 import {sendApproval,MailFailure} from './gmail.mjs';
-const release = '2026.12.30.2';
+const release = '2027.01.02.1';
 const cookieName = '__Host-dueldoc';
 const encoder = new TextEncoder();
 const emailPattern = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/;
@@ -281,6 +282,7 @@ async function api(req, env, url, mailer) {
   if (!session) fail(401,'Sign in again to access your notebook.');
   const account = session.account;
   if (req.headers.get('X-Notebook-Account') !== account) fail(401,'This browser changed accounts. Reopen the notebook.');
+  if(path==='/api/editor'&&method==='POST')return json(await editorApi(await readJSON(req,4096),{db,account,device,now,stmt,fail,uuid}));
   if(path==='/api/products'&&method==='POST')return json(await products(await readJSON(req,64000),{env,account,now,fail,uuid,digest}));
   const share=(action,input)=>sharing(action,input,{db,me:account,now,device,fail,stmt,digest,random,wrappingKey,env,uuid,envelope,sessionLife});
   if(method==='POST' && path.startsWith('/api/share/')){
@@ -367,6 +369,6 @@ export default {
   async scheduled(_,env) {
     const now = Math.floor(Date.now()/1000);
     if(_?.cron==='* * * * *')return productTick(env,now);
-    await env.DB.batch(['product_jobs','sessions','requests','limits','share_offers','share_reports','device_transfers','email_access','login_progress'].map(t=>stmt(env.DB,'DELETE FROM '+t+' WHERE expires<=?',now)));
+    await env.DB.batch(['editor_activity','product_jobs','sessions','requests','limits','share_offers','share_reports','device_transfers','email_access','login_progress'].map(t=>stmt(env.DB,'DELETE FROM '+t+' WHERE expires<=?',now)));
   }
 };

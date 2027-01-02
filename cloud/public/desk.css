@@ -1,0 +1,34 @@
+#deskPrefs{border-block:1px solid var(--border-color);margin:12px 0;padding:0 0 13px}
+#deskPrefs summary{color:var(--ink);cursor:pointer;margin-top:12px}
+#deskPrefs details,#profileHint,#newSaveHint,#docPeers{font:400 .85rem/1.45 system-ui;color:var(--muted)}
+#actions .docActions{display:flex;gap:6px;margin:7px 0}
+#actions .docActions button{padding:8px 11px;border-radius:12px;gap:8px;background:var(--bg-color);font-size:.84rem;min-height:41px}
+#actions .docActions [data-do=syncDoc]{flex:1;justify-content:flex-start;text-align:left}
+#actions .docActions .ico{flex-shrink:0}
+#docPeers,[data-peer-note]{color:var(--ink)}
+[data-sync]{--signal:var(--muted);position:relative}
+[data-sync=synced]{--signal:#28be8d}
+[data-sync=pending],[data-sync=offline]{--signal:#e8a447}
+[data-sync=review],[data-sync=error]{--signal:#f26974}
+[data-sync=busy]{--signal:#6facff}
+[data-sync]::after{content:"";display:block;position:absolute;background:var(--signal);height:8px;width:8px;border-radius:100%;box-shadow:0 0 0 2px var(--surface-color);pointer-events:none}
+#divider [data-sync]::after{top:calc(50% + 1px);left:calc(50% + 3px)}
+#btnToggleMenus[data-sync]::after{right:1px;top:2px}
+.docActions [data-sync]::after{left:24px;top:calc(50% + 1px)}
+[data-sync=draft]::after,[data-sync=local]::after{background:var(--surface-color);border:2px solid var(--signal);box-sizing:border-box}
+.docTabs{display:flex;min-width:0;width:100%;background:var(--surface-color);border-bottom:1px solid var(--border-color);flex:0 0 37px}
+.docTabs[hidden],.zen .docTabs{display:none}
+.docTabs>div{display:flex;position:relative;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;touch-action:pan-y}
+.docTabs button{display:block;background:transparent;border:0;border-radius:0;color:var(--muted);font:500 13px system-ui;padding:0 10px;max-width:min(160px,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none;cursor:pointer}
+.docTabs>button{color:var(--ink);font-size:19px;min-width:32px;padding:0 7px}
+.docTabs [aria-pressed=true]{background:var(--bg-color);box-shadow:inset 0 -2px var(--ink);color:var(--ink)}
+.docTabs button:hover{color:var(--text-color)}
+[data-activity=reading] .editor-container,[data-activity=editing] .editor-container{outline:2px solid color-mix(in srgb,var(--ink) 40%,transparent);outline-offset:-2px}
+[data-activity=editing] .editor-container{outline-color:var(--ink)}
+.remoteLayer{position:absolute;box-sizing:border-box;overflow:hidden;pointer-events:none;user-select:none;color:transparent;z-index:3}
+.remoteLayer i{position:relative;--caret:#e79848}
+.remoteLayer i.mine{--caret:var(--ink)}
+.remoteLayer i:before,.remoteLayer i:after{position:absolute;content:"";top:0;left:0;width:2px;height:1.15em;background:var(--caret)}
+.remoteLayer i:after{border-radius:4px 4px 4px 0;width:6px;height:6px;top:-3px}
+.remoteLayer i.typing:after{width:9px;height:8px}
+#btnToggleMenus.hasActivity:before{content:"";position:absolute;inset:-4px;border:2px solid var(--ink);border-radius:50%;pointer-events:none}
